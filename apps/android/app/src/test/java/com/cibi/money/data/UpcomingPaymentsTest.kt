@@ -231,4 +231,42 @@ class UpcomingPaymentsTest {
             lines(upcomingPayments(listOf(unpaid), emptyList(), emptyList(), today)),
         )
     }
+
+    @Test
+    fun spendingAfterThe20thShowsUnderFeb5ImmediatelyFromDec21() {
+        val dec21 = LocalDate.parse("2026-12-21")
+        val cycleCard = card.copy(openingOwedMinor = 0, statementDay = 20, dueDay = 5)
+        val entries =
+            listOf(
+                entry("card_purchase", 173_976, "2026-11-26", emiMonths = 2),
+                entry("card_purchase", 978_900, "2026-12-20"),
+                entry("card_purchase", 99_000, "2026-12-21"),
+            )
+
+        val withEmi = upcomingPayments(listOf(cycleCard), emptyList(), entries, dec21)
+        assertEquals(
+            listOf(
+                listOf("2027-01-05", 86_988L, "EMI 1 of 2", false),
+                listOf("2027-01-05", 978_900L, "Other card spending", false),
+                listOf("2027-02-05", 86_988L, "EMI 2 of 2", false),
+                listOf("2027-02-05", 99_000L, "Other card spending", false),
+            ),
+            lines(withEmi),
+        )
+        assertEquals(LocalDate.parse("2027-01-05") to 1_065_888L, nextCardBill(withEmi, dec21))
+
+        val paidJan = entries + entry("card_payment", 1_065_888, "2026-12-21")
+        val afterJanPaid = upcomingPayments(listOf(cycleCard), emptyList(), paidJan, dec21)
+        assertEquals(LocalDate.parse("2027-02-05") to 185_988L, nextCardBill(afterJanPaid, dec21))
+        assertEquals(YearMonth.parse("2027-02"), paymentMonths(afterJanPaid, dec21).nextUnpaidMonth()?.month)
+
+        val noEmiEntries = entries.drop(1)
+        assertEquals(
+            listOf(
+                listOf("2027-01-05", 978_900L, "Card bill", false),
+                listOf("2027-02-05", 99_000L, "Card bill", false),
+            ),
+            lines(upcomingPayments(listOf(cycleCard), emptyList(), noEmiEntries, dec21)),
+        )
+    }
 }

@@ -17,8 +17,9 @@ data class UpcomingPayment(
 )
 
 /**
- * Every EMI part still to come, and everything else due up to the end of next month, anything
- * overdue included, soonest first. Bills still to come hold what is on the card now.
+ * Every EMI part and any unpaid card balance still to come, and loans due up to the end of next
+ * month, anything overdue included, soonest first. Bills still to come hold what is on the card
+ * now.
  */
 fun upcomingPayments(
     cards: List<Card>,
@@ -87,7 +88,7 @@ private fun cardPayments(
     var billed = cardBilledAmount(card, operations, today)
     var unpaid = billed
     var due = cardDueDate(card, today)
-    while (!due.isAfter(end) || cardEmis(card, operations, statement.minusDays(1)).isNotEmpty()) {
+    while (!due.isAfter(end) || unpaid > 0 || cardEmis(card, operations, statement.minusDays(1)).isNotEmpty()) {
         val parts = emiParts(card, operations, statement)
         val added =
             cardBilledAmount(card, charges, statement) -
@@ -111,13 +112,11 @@ private fun cardPayments(
                     UpcomingPayment(card.name, due, part.amountMinor, detail, paid = true)
                 }
         }
-        if (!due.isAfter(end)) {
-            val detail = if (parts.isEmpty()) "Card bill" else "Other card spending"
-            if (rest > 0) {
-                payments += UpcomingPayment(card.name, due, rest, detail, card = card)
-            } else if (parts.isNotEmpty() && other > 0) {
-                payments += UpcomingPayment(card.name, due, other, detail, paid = true)
-            }
+        val detail = if (parts.isEmpty()) "Card bill" else "Other card spending"
+        if (rest > 0) {
+            payments += UpcomingPayment(card.name, due, rest, detail, card = card)
+        } else if (parts.isNotEmpty() && other > 0) {
+            payments += UpcomingPayment(card.name, due, other, detail, paid = true)
         }
         statement = firstStatementDate(card, statement.plusDays(1))
         val total = cardBilledAmount(card, operations, statement)
