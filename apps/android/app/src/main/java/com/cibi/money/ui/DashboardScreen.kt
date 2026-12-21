@@ -44,7 +44,6 @@ import com.cibi.money.data.invested
 import com.cibi.money.data.investmentTypes
 import com.cibi.money.data.monthlySpending
 import com.cibi.money.data.nextCardBill
-import com.cibi.money.data.nextUnpaidMonth
 import com.cibi.money.data.otherSpendingName
 import com.cibi.money.data.outstanding
 import com.cibi.money.data.paymentMonths
@@ -105,7 +104,6 @@ fun DashboardScreen(
             BalanceCard(
                 available,
                 nextCardBill(upcoming, today),
-                dueMonths.nextUnpaidMonth(),
                 totalIncome(thisMonth),
                 totalSpent(thisMonth),
             )
