@@ -67,6 +67,7 @@ fun EntriesScreen(
     var kind by remember { mutableStateOf("all") }
     var accountId by remember { mutableStateOf("all") }
     var categoryId by remember { mutableStateOf("all") }
+    var cardId by remember { mutableStateOf("all") }
     var fromDate by remember { mutableStateOf("") }
     var toDate by remember { mutableStateOf("") }
     var filtering by remember { mutableStateOf(false) }
@@ -79,10 +80,11 @@ fun EntriesScreen(
         operations.filter { operation ->
             !operation.deleted &&
                 // Choosing an exact type, or searching, looks through everything.
-                (kind != "all" || search.isNotBlank() || operation.conflict || group.includes(operation)) &&
+                (kind != "all" || cardId != "all" || search.isNotBlank() || operation.conflict || group.includes(operation)) &&
                 (kind == "all" || operation.kind == kind) &&
                 (accountId == "all" || operation.fromAccountId == accountId || operation.toAccountId == accountId) &&
                 (categoryId == "all" || operation.categoryId == categoryId) &&
+                (cardId == "all" || operation.cardId == cardId) &&
                 (fromDate.isBlank() || operation.entryDate >= fromDate) &&
                 (toDate.isBlank() || operation.entryDate <= toDate) &&
                 (
@@ -116,7 +118,7 @@ fun EntriesScreen(
                 val active =
                     filtering ||
                         group != EntryGroup.DAILY ||
-                        listOf(kind, accountId, categoryId).any { it != "all" } ||
+                        listOf(kind, accountId, categoryId, cardId).any { it != "all" } ||
                         fromDate + toDate != ""
                 IconButton(
                     onClick = { filtering = !filtering },
@@ -157,10 +159,38 @@ fun EntriesScreen(
                         categoryId = it
                     }
                     CellDivider()
+                    ChoiceField(
+                        "Credit card",
+                        cardId,
+                        listOf("all" to "All cards") + cards.filter { !it.deleted }.map { it.id to it.name },
+                    ) {
+                        cardId = it
+                    }
+                    CellDivider()
                     DateField("From", fromDate, { fromDate = it }, clearable = true)
                     CellDivider()
                     DateField("To", toDate, { toDate = it }, clearable = true)
                 }
+            }
+            if (cardId != "all") {
+                // What was put on the card in these entries, to compare with the bill.
+                val charged =
+                    filtered.sumOf {
+                        when (it.kind) {
+                            "card_purchase", "card_interest", "card_cash", "lend", "debt_payment" -> it.amountMinor
+                            "card_refund" -> -it.amountMinor
+                            else -> 0L
+                        }
+                    }
+                val paid = filtered.filter { it.kind == "card_payment" }.sumOf { it.amountMinor }
+                InsetGroup(Modifier.padding(top = 8.dp)) {
+                    ValueRow("Charged to card", formatAmountMinor(charged))
+                    if (paid > 0) {
+                        CellDivider()
+                        ValueRow("Paid to card", formatAmountMinor(paid))
+                    }
+                }
+                SectionFooter("Set From and To to match one bill, such as 21 Nov to 20 Dec.")
             }
             Spacer(Modifier.height(12.dp))
         }
