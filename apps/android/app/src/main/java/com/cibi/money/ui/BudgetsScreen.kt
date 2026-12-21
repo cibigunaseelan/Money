@@ -71,14 +71,6 @@ fun BudgetsScreen(
         item {
             MonthStepper(YearMonth.parse(month)) { month = it.toString() }
             Spacer(Modifier.height(12.dp))
-            InsetGroup {
-                PickRow("Starts on", startDays, startDay.toString()) {
-                    startDay = it.toInt()
-                    context.saveBudgetStartDay(startDay)
-                    month = budgetMonth(LocalDate.now(), startDay).toString()
-                }
-            }
-            Spacer(Modifier.height(12.dp))
         }
         if (current.isNotEmpty()) {
             item {
@@ -110,6 +102,16 @@ fun BudgetsScreen(
                         if (index > 0) CellDivider()
                         ValueRow(category.name, value = "Set", chevron = true, onClick = { editing = category })
                     }
+                }
+            }
+        }
+        item {
+            SectionHeader("Budget month")
+            InsetGroup {
+                PickRow("Starts on", startDays, startDay.toString()) {
+                    startDay = it.toInt()
+                    context.saveBudgetStartDay(startDay)
+                    month = budgetMonth(LocalDate.now(), startDay).toString()
                 }
             }
         }

@@ -3,10 +3,12 @@
 package com.cibi.money.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -99,71 +100,86 @@ fun BudgetMeter(
     }
 }
 
-/** The whole budget in white on its own colour, so it is seen first. Red once it is passed. */
+/**
+ * A square summary of the month's budget that can be sent as a picture, like the net worth card.
+ * Red once the plan is passed.
+ */
 @Composable
-private fun BudgetTotal(
+private fun BudgetCard(
     dates: String,
     limitMinor: Long,
     spentMinor: Long,
     unplannedMinor: Long,
+    overLimit: Int,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picture = rememberGraphicsLayer()
     val left = limitMinor - spentMinor
     val colors = if (left < 0) listOf(Color(0xFFC62828), Color(0xFFAD1457)) else listOf(Color(0xFF0F766E), Color(0xFF0E7490))
     val soft = Color.White.copy(alpha = 0.85f)
     Column(
         Modifier
             .fillMaxWidth()
+            .aspectRatio(1f)
+            // Rounded on screen only; the shared picture is a full square.
             .clip(Apple.cellShape)
-            .background(Brush.linearGradient(colors))
-            .padding(20.dp),
+            .drawWithContent {
+                picture.record { this@drawWithContent.drawContent() }
+                drawLayer(picture)
+            }.background(Brush.linearGradient(colors))
+            .padding(24.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text("Budget $dates", style = MaterialTheme.typography.bodySmall, color = soft)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            if (left <
-                0
+        Column {
+            Text("Budget $dates", style = MaterialTheme.typography.bodySmall, color = soft)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (left < 0) "Over planned budget by" else "Left in planned budget",
+                style = MaterialTheme.typography.bodyMedium,
+                color = soft,
+            )
+            Text(formatAmountMinor(kotlin.math.abs(left)), style = MaterialTheme.typography.displaySmall, color = Color.White)
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color.White.copy(alpha = 0.3f)),
             ) {
-                "Over planned budget by"
-            } else {
-                "Left in planned budget"
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = soft,
-        )
-        Text(formatAmountMinor(kotlin.math.abs(left)), style = MaterialTheme.typography.displaySmall, color = Color.White)
-        Spacer(Modifier.height(12.dp))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(10.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(Color.White.copy(alpha = 0.3f)),
-        ) {
-            val used = (spentMinor.toFloat() / maxOf(limitMinor, 1)).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth(used).fillMaxHeight().background(Color.White))
+                val used = (spentMinor.toFloat() / maxOf(limitMinor, 1)).coerceIn(0f, 1f)
+                Box(Modifier.fillMaxWidth(used).fillMaxHeight().background(Color.White))
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "${(100.0 * spentMinor / maxOf(limitMinor, 1)).toInt()}% used" +
+                    if (overLimit > 0) " · $overLimit over limit" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = soft,
+            )
         }
-        Spacer(Modifier.height(12.dp))
-        Row {
-            listOf(
+        Column {
+            listOfNotNull(
                 "Planned spending" to spentMinor,
                 "Budget limit" to limitMinor,
+                ("Unplanned expenses" to unplannedMinor).takeIf { unplannedMinor > 0 },
+                "Total spent" to spentMinor + unplannedMinor,
             ).forEach { (label, amountMinor) ->
-                Column(Modifier.weight(1f)) {
-                    Text(label, style = MaterialTheme.typography.bodySmall, color = soft)
-                    Text(formatAmountMinor(amountMinor), style = MaterialTheme.typography.titleMedium, color = Color.White)
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Text(label, style = MaterialTheme.typography.bodyLarge, color = soft, modifier = Modifier.weight(1f))
+                    Text(formatAmountMinor(amountMinor), style = MaterialTheme.typography.bodyLarge, color = Color.White)
                 }
             }
         }
-        if (unplannedMinor > 0) {
-            Spacer(Modifier.height(12.dp))
-            Text("Unplanned expenses  ${formatAmountMinor(unplannedMinor)}", style = MaterialTheme.typography.bodyMedium, color = soft)
-            Text(
-                "Total spent  ${formatAmountMinor(spentMinor + unplannedMinor)}",
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-            )
-        }
     }
+    Spacer(Modifier.height(12.dp))
+    TintedButton(
+        onClick = {
+            scope.launch { sharePicture(context, picture.toImageBitmap().asAndroidBitmap(), "budget", "Share budget") }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text("Share as image") }
 }
 
 /** Spending in a category that has no budget, marked orange so it stands apart. */
@@ -188,8 +204,8 @@ private fun UnplannedRow(
 }
 
 /**
- * A month's budget: the total, what each category has spent and has left, then the spending in
- * categories with no budget, with a button that sends all of it as one picture.
+ * A month's budget: a card to share, what each category has spent and has left, then the spending
+ * in categories with no budget.
  */
 @Composable
 fun BudgetSummary(
@@ -202,10 +218,6 @@ fun BudgetSummary(
     onEdit: ((Category) -> Unit)? = null,
     below: @Composable (Budget) -> Unit = {},
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val picture = rememberGraphicsLayer()
-    val page = MaterialTheme.colorScheme.background
     val period = budgetPeriod(month, startDay)
     val dates = "${readableDate(period.start.toString())} – ${readableDate(period.endInclusive.toString())}"
     val lines =
@@ -220,14 +232,9 @@ fun BudgetSummary(
             },
         ).filter { it.first !in budgeted }
     val unplannedMinor = unplanned.sumOf { it.second }
-    Column(
-        Modifier.drawWithContent {
-            picture.record { this@drawWithContent.drawContent() }
-            drawLayer(picture)
-        },
-    ) {
-        BudgetTotal(dates, budgets.sumOf { it.limitMinor }, lines.sumOf { it.second }, unplannedMinor)
+    Column {
         val over = lines.count { (budget, spent) -> spent > budget.limitMinor }
+        BudgetCard(dates, budgets.sumOf { it.limitMinor }, lines.sumOf { it.second }, unplannedMinor, over)
         SectionHeader("Planned categories", trailing = if (over > 0) "$over over limit" else "By % used")
         InsetGroup {
             lines.forEachIndexed { index, (budget, spent) ->
@@ -257,15 +264,6 @@ fun BudgetSummary(
             }
         }
     }
-    Spacer(Modifier.height(12.dp))
-    TintedButton(
-        onClick = {
-            scope.launch {
-                sharePicture(context, picture.toImageBitmap().asAndroidBitmap(), "budget", "Share budget", page.toArgb())
-            }
-        },
-        modifier = Modifier.fillMaxWidth(),
-    ) { Text("Share as image") }
 }
 
 /** What paying [amountMinor] leaves in the category's budget, shown before it is saved. */
