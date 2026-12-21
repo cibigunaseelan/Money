@@ -113,6 +113,7 @@ fun EntryEditor(
         )
     }
     var refund by remember(existing?.id) { mutableStateOf(existing?.kind?.endsWith("refund") == true) }
+    var interest by remember(existing?.id) { mutableStateOf(existing?.kind == "card_interest") }
     var date by remember(existing?.id) { mutableStateOf(existing?.entryDate ?: LocalDate.now().toString()) }
     var note by remember(existing?.id) { mutableStateOf(existing?.note ?: "") }
     var emiMonths by remember(existing?.id) { mutableStateOf(existing?.emiMonths ?: 0) }
@@ -169,7 +170,7 @@ fun EntryEditor(
 
     val amountMinor = parseAmountMinor(amount.removeSuffix("."))
     // Only a purchase on a card can be turned into an EMI.
-    val emiCard = cards.firstOrNull { it.id == from?.chosenCardId() }.takeIf { mode == EntryMode.SPEND && !refund }
+    val emiCard = cards.firstOrNull { it.id == from?.chosenCardId() }.takeIf { mode == EntryMode.SPEND && !refund && !interest }
     val parsedDate = runCatching { LocalDate.parse(date) }.getOrNull()
     val chosen = listOfNotNull(from.takeIf { mode.usesFrom }, to.takeIf { mode.usesTo })
     // The first account, card or person that did not exist yet on that date.
@@ -205,7 +206,14 @@ fun EntryEditor(
     val action =
         when {
             existing != null -> "Save changes"
-            mode == EntryMode.SPEND -> if (refund) "Save refund" else "Save expense"
+            mode == EntryMode.SPEND ->
+                if (interest) {
+                    "Save interest"
+                } else if (refund) {
+                    "Save refund"
+                } else {
+                    "Save expense"
+                }
             mode == EntryMode.INCOME -> "Save income"
             mode == EntryMode.TRANSFER ->
                 when {
@@ -245,7 +253,7 @@ fun EntryEditor(
                     base
                 } else {
                     val choice = EntryChoice(from, to, categoryId.takeIf { !newCategory })
-                    withChoice(base, mode, choice, refund)
+                    withChoice(base, mode, choice, refund, interest && from?.chosenCardId() != null)
                 }
             onSave(
                 EntryDraft(
@@ -352,7 +360,19 @@ fun EntryEditor(
         if (!adjustment && newCategory) SheetField(categoryName, { categoryName = it }, "New category name")
         SheetField(note, { note = it }, "Note (optional)", singleLine = false)
         if (mode == EntryMode.SPEND && !adjustment) {
-            InsetGroup { ToggleRow("This is a refund", refund) { refund = it } }
+            InsetGroup {
+                ToggleRow("This is a refund", refund) {
+                    refund = it
+                    if (it) interest = false
+                }
+                if (from?.chosenCardId() != null) {
+                    CellDivider()
+                    ToggleRow("This is card interest or a fee", interest) {
+                        interest = it
+                        if (it) refund = false
+                    }
+                }
+            }
         }
         startsLater?.let { (name, openedOn) ->
             SectionFooter("$name starts on ${readableDate(openedOn)}. Choose that date or later.", color = Apple.colors.red)

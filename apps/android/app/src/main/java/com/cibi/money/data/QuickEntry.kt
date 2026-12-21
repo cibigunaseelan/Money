@@ -77,6 +77,7 @@ fun withChoice(
     mode: EntryMode,
     choice: EntryChoice,
     refund: Boolean = false,
+    interest: Boolean = false,
 ): Operation {
     val card =
         when (mode) {
@@ -89,7 +90,13 @@ fun withChoice(
         when (mode) {
             EntryMode.SPEND ->
                 if (card != null) {
-                    if (refund) "card_refund" else "card_purchase"
+                    if (interest) {
+                        "card_interest"
+                    } else if (refund) {
+                        "card_refund"
+                    } else {
+                        "card_purchase"
+                    }
                 } else {
                     if (refund) "refund" else "expense"
                 }
