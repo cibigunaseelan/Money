@@ -18,13 +18,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -78,16 +78,7 @@ fun BudgetMeter(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(5.dp))
-                    .background(Apple.colors.fill),
-            ) {
-                val used = (spentMinor.toFloat() / maxOf(limitMinor, 1)).coerceIn(0f, 1f)
-                Box(Modifier.fillMaxWidth(used).fillMaxHeight().background(color))
-            }
+            FillBar(spentMinor.toFloat() / maxOf(limitMinor, 1), color)
             Spacer(Modifier.height(4.dp))
             Text(
                 "${formatAmountMinor(
@@ -116,7 +107,6 @@ private fun BudgetCard(
     val scope = rememberCoroutineScope()
     val picture = rememberGraphicsLayer()
     val left = limitMinor - spentMinor
-    val colors = if (left < 0) listOf(Color(0xFFC62828), Color(0xFFAD1457)) else listOf(Color(0xFF0F766E), Color(0xFF0E7490))
     val soft = Color.White.copy(alpha = 0.85f)
     Column(
         Modifier
@@ -127,7 +117,7 @@ private fun BudgetCard(
             .drawWithContent {
                 picture.record { this@drawWithContent.drawContent() }
                 drawLayer(picture)
-            }.background(Brush.linearGradient(colors))
+            }.background(if (left < 0) Apple.heroOver else Apple.hero)
             .padding(24.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -240,13 +230,16 @@ fun BudgetSummary(
             lines.forEachIndexed { index, (budget, spent) ->
                 val category = categories.firstOrNull { it.id == budget.categoryId }
                 if (index > 0) CellDivider()
-                BudgetMeter(
-                    category?.name ?: "Category",
-                    budget.limitMinor,
-                    spent,
-                    onClick = if (category != null && onEdit != null) ({ onEdit(category) }) else null,
-                )
-                below(budget)
+                // Each bar belongs to its category, so it moves from that category's last value.
+                key(budget.categoryId) {
+                    BudgetMeter(
+                        category?.name ?: "Category",
+                        budget.limitMinor,
+                        spent,
+                        onClick = if (category != null && onEdit != null) ({ onEdit(category) }) else null,
+                    )
+                    below(budget)
+                }
             }
         }
         if (unplanned.isNotEmpty()) {

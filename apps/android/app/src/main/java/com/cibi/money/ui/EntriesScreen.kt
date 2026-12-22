@@ -4,6 +4,7 @@ package com.cibi.money.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -51,6 +52,7 @@ fun EntriesScreen(
     legacy: List<LegacyEntry>,
     repository: MoneyRepository,
     submit: (suspend () -> Unit) -> Unit,
+    onAdd: (() -> Unit)?,
 ) {
     val receipts by remember(ownerId) { repository.receipts.receipts(ownerId) }.collectAsState(emptyList())
     var receiptOperationId by remember { mutableStateOf<String?>(null) }
@@ -104,7 +106,7 @@ fun EntriesScreen(
             .sortedWith(compareByDescending<Operation> { it.entryDate }.thenByDescending { it.createdAt })
             .groupBy { it.entryDate }
             .toList()
-    Page("Entries", group.subtitle) {
+    Page("Entries", group.subtitle, onAdd = onAdd, addDescription = "Add entry") {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppleTextField(
@@ -198,18 +200,22 @@ fun EntriesScreen(
             item { InsetGroup { NoteRow("No entries here. Tap + to add one.") } }
         }
         items(days, key = { it.first }) { (date, entries) ->
-            SectionHeader(dayTitle(date))
-            InsetGroup {
-                entries.forEachIndexed { index, operation ->
-                    if (index > 0) CellDivider(start = 64.dp)
-                    EntryRow(operation, names) { editing = operation }
-                    if (operation.conflict) {
-                        SyncRows(
-                            operation.pending,
-                            true,
-                            onKeepMine = { submit { repository.resolveConflict(ownerId, "operation", operation.id, true) } },
-                            onUseCloud = { submit { repository.resolveConflict(ownerId, "operation", operation.id, false) } },
-                        )
+            // Results stay still while you type; adding, deleting and filtering move into place.
+            val settled = search.isBlank()
+            MovingItem(animated = settled) {
+                SectionHeader(dayTitle(date))
+                InsetGroup(if (settled) Modifier.animateContentSize(Apple.settle()) else Modifier) {
+                    entries.forEachIndexed { index, operation ->
+                        if (index > 0) CellDivider(start = 64.dp)
+                        EntryRow(operation, names) { editing = operation }
+                        if (operation.conflict) {
+                            SyncRows(
+                                operation.pending,
+                                true,
+                                onKeepMine = { submit { repository.resolveConflict(ownerId, "operation", operation.id, true) } },
+                                onUseCloud = { submit { repository.resolveConflict(ownerId, "operation", operation.id, false) } },
+                            )
+                        }
                     }
                 }
             }

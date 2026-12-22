@@ -48,6 +48,7 @@ fun DebtsScreen(
     repository: MoneyRepository,
     submit: (suspend () -> Unit) -> Unit,
     onCards: () -> Unit,
+    onBack: () -> Unit,
     onStart: (EntryStart) -> Unit,
 ) {
     var lending by rememberSaveable { mutableStateOf(true) }
@@ -75,7 +76,9 @@ fun DebtsScreen(
             .sortedByDescending { outstanding(it, operations) }
             .partition { !it.deleted && !it.pending && !it.conflict && outstanding(it, operations) <= 0 }
 
-    Page("Lending", "Money with others, and money you owe.", onAdd = { creating = true }, addDescription = "Add an old balance") {
+    Page("Lending", "Money with others, and money you owe.", onBack = onBack, onAdd = {
+        creating = true
+    }, addDescription = "Add an old balance") {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(onClick = {

@@ -2,6 +2,11 @@
 
 package com.cibi.money.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -42,6 +48,8 @@ private val shortMonth = DateTimeFormatter.ofPattern("MMM")
 internal fun UpcomingSection(
     months: List<PaymentMonth>,
     today: LocalDate,
+    /** Changes while the records are still loading; see [AnimatedAmount]. */
+    loadKey: Any,
     actions: HomeActions,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -56,11 +64,7 @@ internal fun UpcomingSection(
                     style = MaterialTheme.typography.bodyMedium,
                     color = Apple.colors.secondaryLabel,
                 )
-                Text(
-                    formatAmountMinor(nextMonth?.unpaidMinor ?: 0L),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                )
+                AnimatedAmount(nextMonth?.unpaidMinor ?: 0L, loadKey, MaterialTheme.typography.displaySmall)
                 if (next != null) {
                     val overdue = next.dueOn.isBefore(today)
                     Text(
@@ -84,12 +88,15 @@ internal fun UpcomingSection(
                 InsetGroup {
                     month.payments.forEachIndexed { index, payment ->
                         if (index > 0) CellDivider(start = 72.dp)
-                        PaymentRow(
-                            payment,
-                            today,
-                            onClick = if (payment.debt != null) actions.onLoans else actions.onCards,
-                            onPay = { actions.onPayDue(payment) },
-                        )
+                        // Paid rows keep their own tick when the list around them changes.
+                        key(payment.card?.id ?: payment.debt?.id, payment.name, payment.detail, payment.dueOn) {
+                            PaymentRow(
+                                payment,
+                                today,
+                                onClick = if (payment.debt != null) actions.onLoans else actions.onCards,
+                                onPay = { actions.onPayDue(payment) },
+                            )
+                        }
                     }
                 }
             }
@@ -135,10 +142,24 @@ fun PaymentRow(
                 color = if (overdue) Apple.colors.red else Apple.colors.secondaryLabel,
             )
         }
-        if (payment.paid) {
-            Icon(Icons.Filled.Check, contentDescription = "Paid", tint = Apple.colors.green)
-        } else {
-            TintedButton(onClick = onPay) { Text("Pay") }
+        AnimatedContent(
+            targetState = payment.paid,
+            transitionSpec = {
+                (
+                    scaleIn(
+                        Apple.settle(),
+                        initialScale = 0.6f,
+                    ) + fadeIn(Apple.settle())
+                ).togetherWith(fadeOut(Apple.settle()))
+            },
+            contentAlignment = Alignment.Center,
+            label = "paid",
+        ) { paid ->
+            if (paid) {
+                Icon(Icons.Filled.Check, contentDescription = "Paid", tint = Apple.colors.green)
+            } else {
+                TintedButton(onClick = onPay) { Text("Pay") }
+            }
         }
     }
 }

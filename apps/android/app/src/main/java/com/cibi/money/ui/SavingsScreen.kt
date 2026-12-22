@@ -2,9 +2,12 @@
 
 package com.cibi.money.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +63,14 @@ fun SavingsScreen(
                     chevron = !goal.deleted,
                     onClick = if (goal.deleted) null else ({ editing = goal }),
                 )
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+                    val saved = savedForGoal(goal.id, events)
+                    val reached = saved >= goal.targetMinor
+                    FillBar(
+                        saved.toFloat() / maxOf(goal.targetMinor, 1),
+                        if (reached) Apple.colors.green else MaterialTheme.colorScheme.primary,
+                    )
+                }
                 CellDivider()
                 ActionCell(if (goal.archived) "Release money" else "Set aside or release", { moving = goal })
                 CellDivider()

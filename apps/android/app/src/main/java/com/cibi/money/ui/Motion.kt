@@ -19,15 +19,23 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import com.cibi.money.data.formatAmountMinor
 import kotlinx.coroutines.delay
 
 // Motion rules for the app, following Apple's fluid-interface guidance:
@@ -62,14 +70,53 @@ fun AnimatedCount(
     AnimatedContent(
         targetState = value,
         modifier = modifier,
-        transitionSpec = {
-            val up = targetState > initialState
-            (slideInVertically(Apple.settle()) { height -> if (up) height else -height } + fadeIn(Apple.settle()))
-                .togetherWith(slideOutVertically(Apple.settle()) { height -> if (up) -height else height } + fadeOut(Apple.settle()))
-                .using(SizeTransform(clip = true))
-        },
+        transitionSpec = { roll(up = targetState > initialState) },
         label = "count",
     ) { number -> Text(number.toString(), style = style, color = color, fontWeight = fontWeight) }
+}
+
+/**
+ * An amount that rolls up when it grows and down when it shrinks. A change of [loadKey] shows the
+ * new amount at once, so records arriving from storage are not mistaken for a change.
+ */
+@Composable
+fun AnimatedAmount(
+    amountMinor: Long,
+    loadKey: Any,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+) {
+    // Screen readers get the final amount only, never the two that pass each other.
+    val spoken = AnnotatedString(formatAmountMinor(amountMinor))
+    key(loadKey) {
+        AnimatedContent(
+            targetState = amountMinor,
+            modifier = modifier.clearAndSetSemantics { text = spoken },
+            transitionSpec = { roll(up = targetState > initialState) },
+            label = "amount",
+        ) { shown -> Text(formatAmountMinor(shown), style = style, color = color) }
+    }
+}
+
+private fun <S> AnimatedContentTransitionScope<S>.roll(up: Boolean): ContentTransform =
+    (slideInVertically(Apple.settle()) { height -> if (up) height else -height } + fadeIn(Apple.settle()))
+        .togetherWith(slideOutVertically(Apple.settle()) { height -> if (up) -height else height } + fadeOut(Apple.settle()))
+        .using(SizeTransform(clip = true))
+
+/** A list block that fades in or out while the blocks around it slide to make room. */
+@Composable
+fun LazyItemScope.MovingItem(
+    animated: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val motion =
+        if (animated) {
+            Modifier.animateItem(fadeInSpec = Apple.settle(), placementSpec = Apple.settle(), fadeOutSpec = Apple.settle())
+        } else {
+            Modifier
+        }
+    Column(motion, content = content)
 }
 
 /**
@@ -80,11 +127,15 @@ fun <S> AnimatedContentTransitionScope<S>.slideAlong(forward: Boolean): ContentT
     (slideInHorizontally(Apple.settle()) { width -> if (forward) width / 4 else -width / 4 } + fadeIn(Apple.settle()))
         .togetherWith(slideOutHorizontally(Apple.settle()) { width -> if (forward) -width / 4 else width / 4 } + fadeOut(Apple.settle()))
 
-/** iOS push: the new page slides in from the trailing edge while the old one drifts back. Pop reverses it. */
+/**
+ * iOS push: the new page slides in from the trailing edge while the old one drifts back. Pop reverses it.
+ * The deeper page stays on top both ways, so give each page an opaque background.
+ */
 fun <S> AnimatedContentTransitionScope<S>.push(forward: Boolean): ContentTransform =
     if (forward) {
         slideInHorizontally(Apple.settle()) { it }
             .togetherWith(slideOutHorizontally(Apple.settle()) { -it / 3 } + fadeOut(Apple.settle()))
+            .apply { targetContentZIndex = 1f }
     } else {
         (slideInHorizontally(Apple.settle()) { -it / 3 } + fadeIn(Apple.settle()))
             .togetherWith(slideOutHorizontally(Apple.settle()) { it })

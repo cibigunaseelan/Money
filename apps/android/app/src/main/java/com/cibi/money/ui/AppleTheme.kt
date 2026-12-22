@@ -120,6 +120,10 @@ object Apple {
     val cellShape = RoundedCornerShape(22.dp)
     val controlShape = RoundedCornerShape(14.dp)
 
+    /** Solid card behind white text. The same in light and dark, so the text always stands out. */
+    val hero = Color(0xFF5856D6)
+    val heroOver = Color(0xFFC4001A)
+
     /** Critically damped: settles without overshoot, the iOS default for UI state. */
     fun <T> settle() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
 }
@@ -353,7 +357,7 @@ fun PrimaryButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 52.dp).scale(pressScale(interaction)),
-        shape = Apple.controlShape,
+        shape = CircleShape,
         interactionSource = interaction,
         colors =
             ButtonDefaults.buttonColors(
@@ -380,7 +384,7 @@ fun TintedButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 44.dp).scale(pressScale(interaction)),
-        shape = Apple.controlShape,
+        shape = CircleShape,
         interactionSource = interaction,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         colors =
@@ -484,9 +488,6 @@ fun CompletionCircle(
     }
 }
 
-// Sits 3 dp inside the control's corners.
-private val thumbShape = RoundedCornerShape(11.dp)
-
 /**
  * iOS segmented control: a recessed track with a raised thumb that slides to the selection.
  * Each segment keeps a 48 dp tap height.
@@ -504,7 +505,7 @@ fun SegmentedControl(
             modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .clip(Apple.controlShape)
+                .clip(CircleShape)
                 .background(Apple.colors.fill)
                 .padding(3.dp),
     ) {
@@ -517,8 +518,8 @@ fun SegmentedControl(
                         .offset(x = offset)
                         .width(segmentWidth)
                         .fillMaxHeight()
-                        .shadow(2.dp, thumbShape)
-                        .clip(thumbShape)
+                        .shadow(2.dp, CircleShape)
+                        .clip(CircleShape)
                         .background(if (isSystemInDarkTheme()) Color(0xFF636366) else Color.White),
             )
         }

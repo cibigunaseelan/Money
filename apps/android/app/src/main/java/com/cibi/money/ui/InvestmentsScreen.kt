@@ -47,6 +47,7 @@ fun InvestmentsScreen(
     operations: List<Operation>,
     repository: MoneyRepository,
     submit: (suspend () -> Unit) -> Unit,
+    onBack: () -> Unit,
 ) {
     var adding by remember { mutableStateOf<InvestStart?>(null) }
     var editing by remember { mutableStateOf<Operation?>(null) }
@@ -55,7 +56,7 @@ fun InvestmentsScreen(
         operations
             .filter { !it.deleted && it.kind in investmentKinds }
             .sortedWith(compareByDescending<Operation> { it.entryDate }.thenByDescending { it.createdAt })
-    Page("Invest", "What you have put in.") {
+    Page("Investments", "What you have put in.", onBack = onBack) {
         item {
             InsetGroup { ValueRow("Total invested", formatAmountMinor(invested(operations))) }
             Spacer(Modifier.height(12.dp))

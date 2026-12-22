@@ -2,14 +2,12 @@
 
 package com.cibi.money.ui
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -69,6 +67,8 @@ fun DashboardScreen(
     operations: List<Operation>,
     legacy: List<LegacyEntry>,
     actions: HomeActions,
+    /** Null until there is an account to add an entry to. */
+    onAdd: (() -> Unit)?,
 ) {
     var period by rememberSaveable { mutableStateOf(Period.MONTH) }
     var accountId by rememberSaveable { mutableStateOf("all") }
@@ -99,10 +99,14 @@ fun DashboardScreen(
     val conflicts =
         operations.any { it.conflict } || accounts.any { it.conflict } || debts.any { it.conflict } || cards.any { it.conflict }
 
-    Page("Cmon", "Your money today.") {
+    // Each kind of record loads by itself, so a total is not settled until they have all arrived.
+    val loadKey = listOf(accounts, operations, cards, debts).map { it.isEmpty() }
+
+    Page("Cmon", "Your money today.", onAdd = onAdd, addDescription = "Add entry") {
         item {
             BalanceCard(
                 available,
+                loadKey,
                 nextCardBill(upcoming, today),
                 totalIncome(thisMonth),
                 totalSpent(thisMonth),
@@ -114,7 +118,7 @@ fun DashboardScreen(
             }
         }
         if (dueMonths.isNotEmpty()) {
-            item { UpcomingSection(dueMonths, today, actions) }
+            item { UpcomingSection(dueMonths, today, loadKey, actions) }
         }
         if (open.isNotEmpty()) {
             item {
@@ -143,90 +147,108 @@ fun DashboardScreen(
             }
         }
         if (details) {
-            item {
-                Spacer(Modifier.height(20.dp))
-                InsetGroup {
-                    ChoiceField("Period", period.name, Period.entries.map { it.name to it.label }) { period = Period.valueOf(it) }
-                    CellDivider()
-                    ChoiceField("Account", accountId, listOf("all" to "All accounts") + live.map { it.id to it.name }) {
-                        accountId = it
+            item(key = "choices") {
+                MovingItem {
+                    Spacer(Modifier.height(20.dp))
+                    InsetGroup {
+                        ChoiceField("Period", period.name, Period.entries.map { it.name to it.label }) { period = Period.valueOf(it) }
+                        CellDivider()
+                        ChoiceField("Account", accountId, listOf("all" to "All accounts") + live.map { it.id to it.name }) {
+                            accountId = it
+                        }
                     }
                 }
             }
-            item {
-                SectionHeader("In and out")
-                InsetGroup {
-                    val largest = maxOf(income, spent, 1)
-                    BarRow("Income", income, income.toFloat() / largest)
-                    BarRow("Spent", spent, spent.toFloat() / largest)
-                    CellDivider()
-                    ValueRow(if (income >= spent) "Left over" else "Over by", formatAmountMinor(kotlin.math.abs(income - spent)))
+            item(key = "in-and-out") {
+                MovingItem {
+                    SectionHeader("In and out")
+                    InsetGroup {
+                        val largest = maxOf(income, spent, 1)
+                        BarRow("Income", income, income.toFloat() / largest)
+                        BarRow("Spent", spent, spent.toFloat() / largest)
+                        CellDivider()
+                        ValueRow(if (income >= spent) "Left over" else "Over by", formatAmountMinor(kotlin.math.abs(income - spent)))
+                    }
                 }
             }
-            item {
-                SectionHeader("Spending by category", trailing = formatAmountMinor(spent))
-                InsetGroup {
-                    if (byCategory.isEmpty()) NoteRow("No spending in this period.")
-                    val largest = byCategory.firstOrNull()?.second ?: 1
-                    val total = byCategory.sumOf { it.second }
-                    byCategory.forEach { (categoryId, amount) ->
-                        val key = categoryId ?: "writeoff"
-                        val name = categories.firstOrNull { it.id == categoryId }?.name ?: otherSpendingName(categoryId)
-                        BarRow(
-                            name,
-                            amount,
-                            amount.toFloat() / largest,
-                            detail = "${amount * 100 / total}%",
-                            onClick = { openCategory = if (openCategory == key) null else key },
-                        )
-                        Reveal(openCategory == key) {
-                            Column {
-                                val entries = spendingEntries(inPeriod).filter { it.categoryId == categoryId }
-                                entries.take(SHOWN_ENTRIES).forEach { entry ->
-                                    CellDivider(start = 32.dp)
-                                    ValueRow(
-                                        entry.note.ifBlank { entryTitle(entry.kind) },
-                                        value = formatAmountMinor(entry.amountMinor),
-                                        detail =
-                                            readableDate(entry.entryDate) +
-                                                if (entry.kind.endsWith("refund")) " · Refund" else "",
-                                    )
-                                }
-                                if (entries.size > SHOWN_ENTRIES) {
-                                    NoteRow("${entries.size - SHOWN_ENTRIES} more under Entries.")
+            item(key = "by-category") {
+                MovingItem {
+                    SectionHeader("Spending by category", trailing = formatAmountMinor(spent))
+                    InsetGroup {
+                        if (byCategory.isEmpty()) NoteRow("No spending in this period.")
+                        val largest = byCategory.firstOrNull()?.second ?: 1
+                        val total = byCategory.sumOf { it.second }
+                        byCategory.forEach { (categoryId, amount) ->
+                            val key = categoryId ?: "writeoff"
+                            val name = categories.firstOrNull { it.id == categoryId }?.name ?: otherSpendingName(categoryId)
+                            BarRow(
+                                name,
+                                amount,
+                                amount.toFloat() / largest,
+                                detail = "${amount * 100 / total}%",
+                                onClick = { openCategory = if (openCategory == key) null else key },
+                            )
+                            Reveal(openCategory == key) {
+                                Column {
+                                    val entries = spendingEntries(inPeriod).filter { it.categoryId == categoryId }
+                                    entries.take(SHOWN_ENTRIES).forEach { entry ->
+                                        CellDivider(start = 32.dp)
+                                        ValueRow(
+                                            entry.note.ifBlank { entryTitle(entry.kind) },
+                                            value = formatAmountMinor(entry.amountMinor),
+                                            detail =
+                                                readableDate(entry.entryDate) +
+                                                    if (entry.kind.endsWith("refund")) " · Refund" else "",
+                                        )
+                                    }
+                                    if (entries.size > SHOWN_ENTRIES) {
+                                        NoteRow("${entries.size - SHOWN_ENTRIES} more under Entries.")
+                                    }
                                 }
                             }
                         }
                     }
+                    if (byCategory.isNotEmpty()) SectionFooter("Tap a category to see its entries.")
                 }
-                if (byCategory.isNotEmpty()) SectionFooter("Tap a category to see its entries.")
             }
-            item {
-                SectionHeader("Last 6 months")
-                InsetGroup { MonthColumns(trend.map { it.first.format(monthName) to it.second }) }
+            item(key = "by-month") {
+                MovingItem {
+                    SectionHeader("Last 6 months")
+                    InsetGroup { MonthColumns(trend.map { it.first.format(monthName) to it.second }) }
+                }
             }
-            item {
-                val total = invested(operations)
-                SectionHeader("Investments by type")
-                InsetGroup {
-                    investmentTypes.forEach { (type, title) ->
-                        val amount = invested(operations, type)
-                        BarRow(title, amount, amount.toFloat() / maxOf(total, 1), onClick = actions.onInvestments)
+            item(key = "by-investment") {
+                MovingItem {
+                    val total = invested(operations)
+                    SectionHeader("Investments by type")
+                    InsetGroup {
+                        investmentTypes.forEach { (type, title) ->
+                            val amount = invested(operations, type)
+                            BarRow(title, amount, amount.toFloat() / maxOf(total, 1), onClick = actions.onInvestments)
+                        }
                     }
                 }
             }
             if (legacy.isNotEmpty()) {
-                item { SectionFooter("${legacy.size} earlier entries are kept as history. They don't change today's opening balances.") }
+                item(key = "history-note") {
+                    MovingItem {
+                        SectionFooter(
+                            "${legacy.size} earlier entries are kept as history. They don't change today's opening balances.",
+                        )
+                    }
+                }
             }
         }
-        item {
-            Spacer(Modifier.height(20.dp))
-            NetWorthCard(
-                balanceMinor = available,
-                investedMinor = invested(operations),
-                lentMinor = owedToYou,
-                owedMinor = youOwe,
-            )
+        item(key = "net-worth") {
+            MovingItem {
+                Spacer(Modifier.height(20.dp))
+                NetWorthCard(
+                    balanceMinor = available,
+                    investedMinor = invested(operations),
+                    lentMinor = owedToYou,
+                    owedMinor = youOwe,
+                )
+            }
         }
     }
 }
@@ -240,7 +262,6 @@ private fun BarRow(
     detail: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val width by animateFloatAsState(fraction.coerceIn(0f, 1f), Apple.settle(), label = "bar")
     CellRow(onClick = onClick) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -252,21 +273,7 @@ private fun BarRow(
                 Text(formatAmountMinor(amountMinor), style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.height(6.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Apple.colors.fill),
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(width)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(MaterialTheme.colorScheme.primary),
-                )
-            }
+            FillBar(fraction)
         }
     }
 }

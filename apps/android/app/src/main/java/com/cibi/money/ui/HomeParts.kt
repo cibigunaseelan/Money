@@ -15,7 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.cibi.money.data.UpcomingPayment
@@ -37,6 +36,8 @@ class HomeActions(
 @Composable
 internal fun BalanceCard(
     availableMinor: Long,
+    /** Changes while the records are still loading; see [AnimatedAmount]. */
+    loadKey: Any,
     /** The next card bill and its due date, when there is one. */
     cardBill: Pair<LocalDate, Long>?,
     incomeMinor: Long,
@@ -46,11 +47,11 @@ internal fun BalanceCard(
         Modifier
             .fillMaxWidth()
             .clip(Apple.cellShape)
-            .background(Brush.linearGradient(listOf(Color(0xFF5856D6), Color(0xFF7B3FC4))))
+            .background(Apple.hero)
             .padding(20.dp),
     ) {
         Text("Total you have", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
-        Text(formatAmountMinor(availableMinor), style = MaterialTheme.typography.displaySmall, color = Color.White)
+        AnimatedAmount(availableMinor, loadKey, MaterialTheme.typography.displaySmall, color = Color.White)
         Spacer(Modifier.height(16.dp))
         cardBill?.let { (due, billMinor) ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
