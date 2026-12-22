@@ -5,6 +5,8 @@ package com.cibi.money.ui
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +54,7 @@ fun CardsScreen(
     val today = LocalDate.now()
     val shown = cards.filter { !it.deleted || it.pending }
     Page("Credit cards", "What you owe on each card.", onBack = onBack, onAdd = { creating = true }, addDescription = "Add card") {
-        if (cards.isEmpty()) item { InsetGroup { NoteRow("Add a card with the amount you owe on it today.") } }
+        if (cards.isEmpty()) item { InsetGroup { EmptyState(Icons.Rounded.CreditCard, "Add a card with the amount you owe on it today.") } }
         items(shown, key = { it.id }) { card ->
             val billed = cardBilledAmount(card, operations, today)
             val due = cardDueDate(card, today)
@@ -107,13 +109,13 @@ fun CardsScreen(
             )
         }
     }
-    if (creating) {
+    WhileOpen(creating) {
         CardEditor(null, onDismiss = { creating = false }, onSave = { name, opening, statement, due, limit ->
             submit { repository.phaseTwo.addCard(ownerId, name, opening, statement, due, limit) }
             creating = false
         })
     }
-    editing?.let { card ->
+    Leaving(editing) { card ->
         CardEditor(card, onDismiss = { editing = null }, onSave = { name, opening, statement, due, limit ->
             submit { repository.phaseTwo.updateCard(card, name, opening, statement, due, limit) }
             editing = null
@@ -122,13 +124,13 @@ fun CardsScreen(
             deleting = card
         })
     }
-    recording?.let { card ->
+    Leaving(recording) { card ->
         DebtCardEntryEditor(ownerId, null, card, accounts, categories, null, onDismiss = { recording = null }, onSave = {
             submit { repository.saveOperation(it) }
         })
     }
-    deleting?.let { card ->
-        ConfirmDeleteDialog(
+    Leaving(deleting) { card ->
+        ConfirmDeleteSheet(
             "Delete ${card.name}?",
             "Delete its entries first. Account balances don't change.",
             onDismiss = { deleting = null },

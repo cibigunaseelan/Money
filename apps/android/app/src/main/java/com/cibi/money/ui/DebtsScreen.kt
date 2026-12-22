@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -115,7 +117,7 @@ fun DebtsScreen(
         }
         if (open.isEmpty() && (lending || owedOnCards.isEmpty())) {
             item {
-                InsetGroup { NoteRow(if (lending) "No money is out with anyone." else "You owe nothing.") }
+                InsetGroup { EmptyState(Icons.Rounded.Handshake, if (lending) "No money is out with anyone." else "You owe nothing.") }
                 Spacer(Modifier.height(12.dp))
             }
         }
@@ -155,7 +157,7 @@ fun DebtsScreen(
         }
         item { SectionFooter("Use + for money already owed before you started tracking. It leaves your balances unchanged.") }
     }
-    if (creating) {
+    WhileOpen(creating) {
         DebtEditor(
             null,
             startKind = if (lending) "lent" else "borrowed",
@@ -167,7 +169,7 @@ fun DebtsScreen(
             },
         )
     }
-    editing?.let { debt ->
+    Leaving(editing) { debt ->
         DebtEditor(
             debt,
             startKind = debt.kind,
@@ -182,17 +184,17 @@ fun DebtsScreen(
             },
         )
     }
-    settling?.let { debt ->
+    Leaving(settling) { debt ->
         SettleSheet(ownerId, debt, accounts, cards, operations, onDismiss = { settling = null }, onSave = {
             submit { repository.saveOperation(it) }
         })
     }
-    recording?.let { debt ->
+    Leaving(recording) { debt ->
         DebtCardEntryEditor(ownerId, debt, null, accounts, categories, null, onDismiss = { recording = null }, onSave = {
             submit { repository.saveOperation(it) }
         }, cards = cards)
     }
-    changing?.let { (debt, payment) ->
+    Leaving(changing) { (debt, payment) ->
         DebtCardEntryEditor(
             ownerId,
             debt,
@@ -209,16 +211,16 @@ fun DebtsScreen(
             cards = cards,
         )
     }
-    removing?.let { payment ->
-        ConfirmDeleteDialog(
+    Leaving(removing) { payment ->
+        ConfirmDeleteSheet(
             "Delete this entry?",
             "What is still owed changes back.",
             onDismiss = { removing = null },
             onConfirm = { submit { repository.deleteOperation(payment) } },
         )
     }
-    deleting?.let { debt ->
-        ConfirmDeleteDialog(
+    Leaving(deleting) { debt ->
+        ConfirmDeleteSheet(
             "Delete ${debt.name}?",
             "Delete its entries first. Account balances don't change.",
             onDismiss = { deleting = null },

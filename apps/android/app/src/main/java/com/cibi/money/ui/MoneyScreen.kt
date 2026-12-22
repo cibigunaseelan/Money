@@ -105,6 +105,7 @@ private fun AppMark(size: Dp) {
     Box(
         modifier =
             Modifier
+                .landing()
                 .size(size)
                 .shadow(8.dp, RoundedCornerShape(size * 0.225f), ambientColor = MaterialTheme.colorScheme.primary)
                 .clip(RoundedCornerShape(size * 0.225f))
@@ -146,67 +147,79 @@ private fun LoginScreen(
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 32.dp)
-                .widthIn(max = 480.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        AppMark(80.dp)
-        Spacer(Modifier.height(12.dp))
-        Text("Cmon", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(16.dp))
-        Text("Welcome back", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Sign in to your private space.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = Apple.colors.secondaryLabel,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(32.dp))
-        AppleTextField(email, {
-            email = it
-        }, label = {
-            Text("Email")
-        }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(12.dp))
-        AppleTextField(
-            password,
-            {
-                password = it
-            },
-            label = {
-                Text("Password")
-            },
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions =
-                KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                ),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (message != null) {
+    Arriving {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 32.dp)
+                    .widthIn(max = 480.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            AppMark(80.dp)
             Spacer(Modifier.height(12.dp))
+            Text("Cmon", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(16.dp))
+            Text("Welcome back", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center, modifier = Modifier.arrive())
+            Spacer(Modifier.height(6.dp))
             Text(
-                message,
-                style = MaterialTheme.typography.bodyMedium,
+                "Sign in to your private space.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Apple.colors.secondaryLabel,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-                color = Apple.colors.red,
             )
-        }
-        Spacer(Modifier.height(24.dp))
-        PrimaryButton(onClick = {
-            onSignIn(email, password)
-        }, enabled = !busy && email.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-            Text(if (busy) "Signing in…" else "Sign in")
+            Spacer(Modifier.height(32.dp))
+            AppleTextField(
+                email,
+                {
+                    email = it
+                },
+                label = {
+                    Text("Email")
+                },
+                singleLine = true,
+                keyboardOptions =
+                    KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                    ),
+                modifier = Modifier.arrive().fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            AppleTextField(
+                password,
+                {
+                    password = it
+                },
+                label = {
+                    Text("Password")
+                },
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions =
+                    KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                    ),
+                singleLine = true,
+                modifier = Modifier.arrive().fillMaxWidth(),
+            )
+            if (message != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.arrive().fillMaxWidth(),
+                    color = Apple.colors.red,
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+            PrimaryButton(onClick = {
+                onSignIn(email, password)
+            }, enabled = !busy && email.isNotBlank() && password.isNotBlank(), modifier = Modifier.arrive().fillMaxWidth()) {
+                Text(if (busy) "Signing in…" else "Sign in")
+            }
         }
     }
 }

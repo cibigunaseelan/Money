@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -175,7 +177,7 @@ fun DashboardScreen(
                 MovingItem {
                     SectionHeader("Spending by category", trailing = formatAmountMinor(spent))
                     InsetGroup {
-                        if (byCategory.isEmpty()) NoteRow("No spending in this period.")
+                        if (byCategory.isEmpty()) EmptyState(Icons.Rounded.BarChart, "No spending in this period.")
                         val largest = byCategory.firstOrNull()?.second ?: 1
                         val total = byCategory.sumOf { it.second }
                         byCategory.forEach { (categoryId, amount) ->
@@ -273,7 +275,7 @@ private fun BarRow(
                 Text(formatAmountMinor(amountMinor), style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.height(6.dp))
-            FillBar(fraction)
+            GrowBar(fraction)
         }
     }
 }
@@ -285,6 +287,8 @@ private fun MonthColumns(months: List<Pair<String, Long>>) {
     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         months.forEachIndexed { index, (month, amount) ->
             val current = index == months.lastIndex
+            // The months rise in order, so the eye ends on this one.
+            val rise = rememberFill(amount.coerceAtLeast(0).toFloat() / largest, delayMillis = index * 60L)
             Column(
                 Modifier.weight(1f).clearAndSetSemantics { contentDescription = "$month ${formatAmountMinor(amount)}" },
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -301,7 +305,7 @@ private fun MonthColumns(months: List<Pair<String, Long>>) {
                     Box(
                         Modifier
                             .width(24.dp)
-                            .height(maxOf(96.dp * (amount.coerceAtLeast(0).toFloat() / largest), 2.dp))
+                            .height(maxOf(96.dp * rise, 2.dp))
                             .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = if (current) 1f else 0.4f)),
                     )

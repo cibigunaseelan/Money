@@ -2,10 +2,9 @@
 
 package com.cibi.money.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,7 +80,7 @@ fun AppUpdateSection() {
     SectionHeader("App updates")
     InsetGroup {
         CellRow {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).animateContentSize(glide())) {
                 Text("Cmon $current", style = MaterialTheme.typography.bodyLarge)
                 Text(
                     when (val s = state) {
@@ -96,10 +95,7 @@ fun AppUpdateSection() {
                     color = if (state is UpdateState.Failed) Apple.colors.red else Apple.colors.secondaryLabel,
                 )
                 (state as? UpdateState.Downloading)?.let {
-                    LinearProgressIndicator(
-                        progress = { it.progress },
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    )
+                    GrowBar(it.progress, modifier = Modifier.padding(top = 8.dp))
                 }
             }
         }

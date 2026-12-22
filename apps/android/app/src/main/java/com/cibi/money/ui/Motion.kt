@@ -2,11 +2,9 @@
 
 package com.cibi.money.ui
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -15,14 +13,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -30,11 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import com.cibi.money.data.formatAmountMinor
 import kotlinx.coroutines.delay
 
@@ -58,26 +49,9 @@ fun Reveal(
     ) { content() }
 }
 
-/** A number that rolls up when it grows and down when it shrinks, like a counter. */
-@Composable
-fun AnimatedCount(
-    value: Int,
-    style: TextStyle,
-    color: Color,
-    modifier: Modifier = Modifier,
-    fontWeight: FontWeight? = null,
-) {
-    AnimatedContent(
-        targetState = value,
-        modifier = modifier,
-        transitionSpec = { roll(up = targetState > initialState) },
-        label = "count",
-    ) { number -> Text(number.toString(), style = style, color = color, fontWeight = fontWeight) }
-}
-
 /**
- * An amount that rolls up when it grows and down when it shrinks. A change of [loadKey] shows the
- * new amount at once, so records arriving from storage are not mistaken for a change.
+ * An amount whose digits roll up when it grows and down when it shrinks. A change of [loadKey] shows
+ * the new amount at once, so records arriving from storage are not mistaken for a change.
  */
 @Composable
 fun AnimatedAmount(
@@ -86,23 +60,14 @@ fun AnimatedAmount(
     style: TextStyle,
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
-) {
-    // Screen readers get the final amount only, never the two that pass each other.
-    val spoken = AnnotatedString(formatAmountMinor(amountMinor))
-    key(loadKey) {
-        AnimatedContent(
-            targetState = amountMinor,
-            modifier = modifier.clearAndSetSemantics { text = spoken },
-            transitionSpec = { roll(up = targetState > initialState) },
-            label = "amount",
-        ) { shown -> Text(formatAmountMinor(shown), style = style, color = color) }
+) = key(loadKey) {
+    val last = remember { longArrayOf(amountMinor, 1) }
+    if (amountMinor != last[0]) {
+        last[1] = if (amountMinor > last[0]) 1 else 0
+        last[0] = amountMinor
     }
+    RollingText(formatAmountMinor(amountMinor), up = last[1] == 1L, style, modifier, color)
 }
-
-private fun <S> AnimatedContentTransitionScope<S>.roll(up: Boolean): ContentTransform =
-    (slideInVertically(Apple.settle()) { height -> if (up) height else -height } + fadeIn(Apple.settle()))
-        .togetherWith(slideOutVertically(Apple.settle()) { height -> if (up) -height else height } + fadeOut(Apple.settle()))
-        .using(SizeTransform(clip = true))
 
 /** A list block that fades in or out while the blocks around it slide to make room. */
 @Composable

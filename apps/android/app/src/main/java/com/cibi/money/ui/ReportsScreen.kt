@@ -4,6 +4,8 @@ package com.cibi.money.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,7 +121,7 @@ fun ReportsScreen(
             item {
                 SectionHeader("Entries: $title")
                 InsetGroup {
-                    if (entries.isEmpty()) NoteRow("No entries in this month.")
+                    if (entries.isEmpty()) EmptyState(Icons.Rounded.BarChart, "No entries in this month.")
                     entries.forEachIndexed { index, entry ->
                         if (index > 0) CellDivider()
                         ValueRow(

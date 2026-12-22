@@ -105,12 +105,12 @@ fun InvestmentsScreen(
         }
         item { SectionFooter("Amounts you invested, not market value. Tap a holding to add to it.") }
     }
-    adding?.let { start ->
+    Leaving(adding) { start ->
         InvestmentEditor(ownerId, accounts, operations, null, onDismiss = { adding = null }, onSave = {
             submit { repository.saveOperation(it) }
         }, start = start)
     }
-    editing?.let { entry ->
+    Leaving(editing) { entry ->
         InvestmentEditor(ownerId, accounts, operations, entry, onDismiss = { editing = null }, onSave = {
             submit { repository.saveOperation(it) }
         }, onDelete = {
@@ -118,8 +118,8 @@ fun InvestmentsScreen(
             deleting = entry
         })
     }
-    deleting?.let { entry ->
-        ConfirmDeleteDialog(
+    Leaving(deleting) { entry ->
+        ConfirmDeleteSheet(
             "Delete entry?",
             "This removes it from your invested total and account balances.",
             onDismiss = { deleting = null },

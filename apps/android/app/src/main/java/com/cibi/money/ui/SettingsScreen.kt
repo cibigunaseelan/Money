@@ -9,12 +9,9 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import com.cibi.money.BuildConfig
 import com.cibi.money.data.MoneyRepository
 import com.cibi.money.data.exportJson
@@ -168,7 +164,6 @@ private fun AccountSection(
 ) {
     val scope = rememberCoroutineScope()
     var confirming by remember { mutableStateOf(false) }
-    var confirmation by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf(false) }
     SectionHeader("Account")
     InsetGroup {
@@ -180,28 +175,18 @@ private fun AccountSection(
         "Sign out waits until your changes have synced. Delete removes your money records and receipts from this " +
             "phone and Supabase, including changes still waiting on your other phones. Your sign-in stays.",
     )
-    if (!confirming) return
-    val close = {
-        confirming = false
-        confirmation = ""
-    }
-    val canDelete = confirmation == "DELETE"
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text("Delete all Cmon data?", style = MaterialTheme.typography.titleMedium) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "This removes your accounts, entries, plans and receipts for good. " +
-                        "Export first if you want a copy. Type DELETE to confirm.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                SheetField(confirmation, { confirmation = it }, "Type DELETE")
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = canDelete, onClick = {
-                close()
+    WhileOpen(confirming) {
+        var confirmation by remember { mutableStateOf("") }
+        AskSheet(
+            Icons.Rounded.DeleteOutline,
+            "Delete all Cmon data?",
+            "This removes your accounts, entries, plans and receipts for good. " +
+                "Export first if you want a copy. Type DELETE to confirm.",
+            onDismiss = { confirming = false },
+        ) {
+            SheetField(confirmation, { confirmation = it }, "Type DELETE")
+            HoldToDelete({
+                confirming = false
                 deleting = true
                 onMessage("Deleting…")
                 scope.launch {
@@ -218,10 +203,9 @@ private fun AccountSection(
                         deleting = false
                     }
                 }
-            }) { Text("Delete data", color = if (canDelete) Apple.colors.red else Apple.colors.tertiaryLabel) }
-        },
-        dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
-    )
+            }, text = "Hold to delete data", enabled = confirmation == "DELETE")
+        }
+    }
 }
 
 private val reminderChoices = listOf(1 to "1 day before", 3 to "3 days before", 7 to "7 days before")

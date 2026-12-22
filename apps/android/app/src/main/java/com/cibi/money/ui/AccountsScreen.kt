@@ -2,20 +2,17 @@
 
 package com.cibi.money.ui
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -43,7 +40,14 @@ fun AccountsScreen(
     var deleting by remember { mutableStateOf<Account?>(null) }
     Page("Accounts", "Bank, cash and wallets.", onBack = onBack, onAdd = { creating = true }, addDescription = "Add account") {
         if (listed.isEmpty()) {
-            item { InsetGroup { NoteRow("Add a bank, cash or wallet account with its actual balance today.") } }
+            item {
+                InsetGroup {
+                    EmptyState(
+                        Icons.Rounded.AccountBalance,
+                        "Add a bank, cash or wallet account with its actual balance today.",
+                    )
+                }
+            }
         }
         items(listed, key = { it.id }) { account ->
             InsetGroup {
@@ -74,12 +78,12 @@ fun AccountsScreen(
             Spacer(Modifier.height(12.dp))
         }
     }
-    if (creating) {
+    WhileOpen(creating) {
         AccountEditor(null, onDismiss = { creating = false }, onSave = { name, kind, amount ->
             submit { repository.addAccount(ownerId, name, kind, amount) }
         })
     }
-    editing?.let { account ->
+    Leaving(editing) { account ->
         AccountEditor(account, onDismiss = { editing = null }, onSave = { name, _, _ ->
             submit { repository.updateAccount(account, name, account.archivedAt != null) }
         }, onArchive = {
@@ -90,8 +94,8 @@ fun AccountsScreen(
             deleting = account
         })
     }
-    deleting?.let { account ->
-        DeleteAccountDialog(
+    Leaving(deleting) { account ->
+        DeleteAccountSheet(
             account.name,
             balance = formatAmountMinor(balance(account, operations)),
             entries = accountEntries(account.id, operations).size,
@@ -99,7 +103,7 @@ fun AccountsScreen(
             onDelete = { withEntries -> submit { repository.deletion.account(account, withEntries) } },
         )
     }
-    reconciling?.let { account ->
+    Leaving(reconciling) { account ->
         ReconcileSheet(account, balance(account, operations), onDismiss = { reconciling = null }, onSave = { actual, reason ->
             submit { repository.reconcile(ownerId, account.id, actual, reason) }
         })
@@ -146,7 +150,7 @@ private fun AccountEditor(
 }
 
 @Composable
-private fun DeleteAccountDialog(
+private fun DeleteAccountSheet(
     name: String,
     balance: String,
     entries: Int,
@@ -159,33 +163,21 @@ private fun DeleteAccountDialog(
     }
     val count = if (entries == 1) "1 entry" else "$entries entries"
     val kept = "Its balance of $balance leaves your total. Recurring items that use it are deleted too."
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Delete $name?", style = MaterialTheme.typography.titleMedium) },
-        text = {
-            Text(
-                if (entries == 0) {
-                    kept
-                } else {
-                    "$kept\n\nThis account has $count. Keeping them leaves other balances as they are. " +
-                        "Deleting them also changes other accounts, debts or cards they moved money to or from, " +
-                        "and removes their receipts. This can't be undone."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
+    AskSheet(
+        Icons.Rounded.DeleteOutline,
+        "Delete $name?",
+        if (entries == 0) {
+            kept
+        } else {
+            "$kept\n\nThis account has $count. Keeping them leaves other balances as they are. " +
+                "Deleting them also changes other accounts, debts or cards they moved money to or from, " +
+                "and removes their receipts. This can't be undone."
         },
-        confirmButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                TextButton(onClick = { choose(false) }) {
-                    Text(if (entries == 0) "Delete" else "Delete, keep entries", color = Apple.colors.red)
-                }
-                if (entries > 0) {
-                    TextButton(onClick = { choose(true) }) { Text("Delete with $count", color = Apple.colors.red) }
-                }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-            }
-        },
-    )
+        onDismiss,
+    ) {
+        HoldToDelete({ choose(false) }, text = if (entries == 0) "Hold to delete" else "Hold to delete, keep entries")
+        if (entries > 0) HoldToDelete({ choose(true) }, text = "Hold to delete with $count")
+    }
 }
 
 @Composable

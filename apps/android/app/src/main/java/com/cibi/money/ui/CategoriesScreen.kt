@@ -2,6 +2,8 @@
 
 package com.cibi.money.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +29,7 @@ fun CategoriesScreen(
             item {
                 SectionHeader(kind.replaceFirstChar { it.uppercase() })
                 InsetGroup {
-                    if (group.isEmpty()) NoteRow("No categories yet. Tap + to add one.")
+                    if (group.isEmpty()) EmptyState(Icons.Rounded.Category, "No categories yet. Tap + to add one.")
                     group.forEachIndexed { index, category ->
                         if (index > 0) CellDivider()
                         ValueRow(
@@ -52,12 +54,12 @@ fun CategoriesScreen(
             }
         }
     }
-    if (creating) {
+    WhileOpen(creating) {
         CategoryEditor(null, onDismiss = { creating = false }, onSave = { name, kind ->
             submit { repository.addCategory(ownerId, name, kind) }
         })
     }
-    editing?.let { category ->
+    Leaving(editing) { category ->
         CategoryEditor(category, onDismiss = { editing = null }, onSave = { name, _ ->
             submit { repository.updateCategory(category, name, category.archivedAt != null) }
         }, onArchive = {
@@ -68,8 +70,8 @@ fun CategoriesScreen(
             deleting = category
         })
     }
-    deleting?.let { category ->
-        ConfirmDeleteDialog(
+    Leaving(deleting) { category ->
+        ConfirmDeleteSheet(
             "Delete ${category.name}?",
             "Past entries keep this name. Its budgets and recurring items are deleted too.",
             onDismiss = { deleting = null },

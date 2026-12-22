@@ -77,8 +77,8 @@ fun ReceiptList(
             ActionCell("Attach receipt", onPick)
         }
     }
-    removing?.let { receipt ->
-        ConfirmDeleteDialog(
+    Leaving(removing) { receipt ->
+        ConfirmDeleteSheet(
             "Remove receipt?",
             "${receipt.fileName} is removed from this entry.",
             onDismiss = { removing = null },

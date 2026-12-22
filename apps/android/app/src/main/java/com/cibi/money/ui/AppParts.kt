@@ -4,28 +4,23 @@
 package com.cibi.money.ui
 
 import android.app.DatePickerDialog
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -33,25 +28,27 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -84,48 +81,60 @@ fun Page(
 ) {
     val message = LocalPageMessage.current
     val bottom = 32.dp + LocalBottomBarInset.current
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = Apple.gutter, end = Apple.gutter, top = 8.dp, bottom = bottom),
-    ) {
-        item(key = "page-header") {
-            Column {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(32.dp),
-                            )
-                        }
+    val list = rememberLazyListState()
+    val titleHeight = with(LocalDensity.current) { 44.dp.toPx() }
+    val scrolled by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > titleHeight } }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(
+            title,
+            scrolled,
+            leading = {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                            contentDescription = "Back",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp),
+                        )
                     }
-                    Spacer(Modifier.weight(1f))
-                    if (onAdd != null) {
-                        IconButton(onClick = onAdd, enabled = addEnabled) {
-                            Icon(
-                                Icons.Rounded.Add,
-                                contentDescription = addDescription,
-                                tint = if (addEnabled) MaterialTheme.colorScheme.primary else Apple.colors.tertiaryLabel,
-                                modifier = Modifier.size(28.dp),
+                }
+            },
+            actions = {
+                if (onAdd != null) {
+                    IconButton(onClick = onAdd, enabled = addEnabled) {
+                        Icon(
+                            Icons.Rounded.Add,
+                            contentDescription = addDescription,
+                            tint = if (addEnabled) MaterialTheme.colorScheme.primary else Apple.colors.tertiaryLabel,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                }
+            },
+        )
+        Arriving {
+            LazyColumn(
+                state = list,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(start = Apple.gutter, end = Apple.gutter, bottom = bottom),
+            ) {
+                item(key = "page-header") {
+                    Column(Modifier.padding(bottom = 12.dp)) {
+                        LargeTitle(title, subtitle)
+                        if (message != null) {
+                            Text(
+                                message,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Apple.colors.secondaryLabel,
+                                modifier = Modifier.padding(top = 8.dp),
                             )
                         }
                     }
                 }
-                LargeTitle(title, subtitle)
-                if (message != null) {
-                    Text(
-                        message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Apple.colors.secondaryLabel,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
+                content()
             }
         }
-        content()
     }
 }
 
@@ -137,9 +146,14 @@ fun ValueRow(
     detail: String? = null,
     detailColor: Color = Apple.colors.secondaryLabel,
     chevron: Boolean = false,
+    icon: ImageVector? = null,
     onClick: (() -> Unit)? = null,
 ) {
     CellRow(onClick = onClick) {
+        if (icon != null) {
+            IconTile(icon, MaterialTheme.colorScheme.primary, 34.dp)
+            Spacer(Modifier.width(14.dp))
+        }
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (!detail.isNullOrBlank()) {
@@ -157,31 +171,6 @@ fun ValueRow(
         if (chevron) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Apple.colors.tertiaryLabel)
         }
-    }
-}
-
-/** A rounded bar filled to [fraction]. It moves from its last value when that changes. */
-@Composable
-fun FillBar(
-    fraction: Float,
-    color: Color = MaterialTheme.colorScheme.primary,
-) {
-    val filled by animateFloatAsState(fraction.coerceIn(0f, 1f), Apple.settle(), label = "bar")
-    val shown by animateColorAsState(color, Apple.settle(), label = "barColor")
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(8.dp)
-            .clip(CircleShape)
-            .background(Apple.colors.fill),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(filled)
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .background(shown),
-        )
     }
 }
 
@@ -340,12 +329,21 @@ fun MonthStepper(
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
-            Text(
-                month.format(monthFormat),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
+            // The name moves the way time does.
+            AnimatedContent(
+                targetState = month,
+                transitionSpec = { slideAlong(forward = targetState > initialState) },
+                contentAlignment = Alignment.Center,
+                label = "month",
                 modifier = Modifier.weight(1f),
-            )
+            ) { shown ->
+                Text(
+                    shown.format(monthFormat),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             IconButton(onClick = { onChange(month.plusMonths(1)) }) {
                 Icon(
                     Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -391,70 +389,84 @@ fun EditSheet(
     onSave: () -> Unit,
     onDelete: (() -> Unit)? = null,
     saveLabel: String? = null,
+    /** Set for a payment: the save button is slid rather than tapped, and ends on this word. */
+    slideDone: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Apple.colors.groupedBackground) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Apple.gutter),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart)) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Apple.colors.secondaryLabel)
+    val leaving = sheetLeaving
+    var saving by remember { mutableStateOf(false) }
+    val saved = saving && leaving
+    val close = {
+        saving = false
+        onDismiss()
+    }
+    val save = {
+        if (!leaving) {
+            saving = true
+            onSave()
+        }
+    }
+    AppSheet(close, linger = saved && saveLabel != null) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = Apple.gutter).heightIn(min = 48.dp)) {
+            IconButton(onClick = close, modifier = Modifier.align(Alignment.CenterStart)) {
+                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Apple.colors.secondaryLabel)
+            }
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 96.dp),
+            )
+            Row(Modifier.align(Alignment.CenterEnd)) {
+                if (onDelete != null) {
+                    IconButton(onClick = onDelete, enabled = !leaving) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = Apple.colors.red)
+                    }
                 }
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 96.dp),
-                )
-                Row(Modifier.align(Alignment.CenterEnd)) {
-                    if (onDelete != null) {
-                        IconButton(onClick = onDelete) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = Apple.colors.red)
-                        }
-                    }
-                    IconButton(onClick = onSave, enabled = saveEnabled) {
-                        Icon(
-                            Icons.Rounded.Check,
-                            contentDescription = "Save",
-                            tint = if (saveEnabled) MaterialTheme.colorScheme.primary else Apple.colors.tertiaryLabel,
-                        )
-                    }
+                IconButton(onClick = save, enabled = saveEnabled) {
+                    Icon(
+                        Icons.Rounded.Check,
+                        contentDescription = "Save",
+                        tint =
+                            when {
+                                saved -> Apple.colors.green
+                                saveEnabled -> MaterialTheme.colorScheme.primary
+                                else -> Apple.colors.tertiaryLabel
+                            },
+                    )
                 }
             }
+        }
+        SheetBody(gap = 16.dp) {
             content()
-            if (saveLabel != null) {
-                PrimaryButton(onClick = onSave, enabled = saveEnabled, modifier = Modifier.fillMaxWidth()) { Text(saveLabel) }
+            if (saveLabel != null && slideDone != null) {
+                SlideToConfirm(saveLabel, slideDone, save, enabled = saveEnabled || saved)
+            } else if (saveLabel != null) {
+                PrimaryButton(
+                    onClick = save,
+                    enabled = saveEnabled || saved,
+                    color = if (saved) Apple.colors.green else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { DoneLabel(saveLabel, saved, LocalContentColor.current) }
             }
             Spacer(Modifier.height(16.dp))
         }
     }
 }
 
+/** Asks before deleting something for good. The button has to be held, so it can't be hit by accident. */
 @Composable
-fun ConfirmDeleteDialog(
+fun ConfirmDeleteSheet(
     title: String,
     text: String,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
-        text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
-        confirmButton = {
-            TextButton(onClick = {
-                onConfirm()
-                onDismiss()
-            }) { Text("Delete", color = Apple.colors.red) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    AskSheet(Icons.Rounded.DeleteOutline, title, text, onDismiss) {
+        HoldToDelete({
+            onConfirm()
+            onDismiss()
+        })
+    }
 }

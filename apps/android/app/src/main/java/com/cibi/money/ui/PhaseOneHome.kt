@@ -12,9 +12,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -29,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.cibi.money.data.Card
 import com.cibi.money.data.Debt
@@ -42,10 +53,21 @@ import kotlinx.coroutines.launch
 /** Pages reached from the More tab, in the groups they are listed under. */
 private val moreSections =
     listOf(
-        "Where it is" to listOf("Accounts", "Credit cards", "Lending", "Investments"),
-        "Plan ahead" to listOf("Savings goals", "Recurring bills"),
-        "Records" to listOf("Reports", "Import statement", "Categories"),
-        "App" to listOf("Settings"),
+        "Where it is" to
+            listOf(
+                "Accounts" to Icons.Rounded.AccountBalance,
+                "Credit cards" to Icons.Rounded.CreditCard,
+                "Lending" to Icons.Rounded.Handshake,
+                "Investments" to Icons.AutoMirrored.Rounded.TrendingUp,
+            ),
+        "Plan ahead" to listOf("Savings goals" to Icons.Rounded.Savings, "Recurring bills" to Icons.Rounded.EventRepeat),
+        "Records" to
+            listOf(
+                "Reports" to Icons.Rounded.BarChart,
+                "Import statement" to Icons.Rounded.UploadFile,
+                "Categories" to Icons.Rounded.Category,
+            ),
+        "App" to listOf("Settings" to Icons.Rounded.Settings),
     )
 
 private const val HOME = 0
@@ -125,7 +147,8 @@ fun PhaseOneHome(
                 tab = it
             }
             if (wide) AppRail(tabs, icons, tab, select)
-            Box(Modifier.fillMaxSize().padding(start = if (wide) RailWidth else 0.dp)) {
+            val retreat = rememberBarRetreat(tab to section)
+            Box(Modifier.fillMaxSize().nestedScroll(retreat.watcher).padding(start = if (wide) RailWidth else 0.dp)) {
                 CompositionLocalProvider(
                     LocalBottomBarInset provides if (wide) 0.dp else 84.dp,
                     LocalPageMessage provides message,
@@ -243,12 +266,12 @@ fun PhaseOneHome(
                                 }
                         }
                     }
-                    settling?.let { debt ->
+                    Leaving(settling) { debt ->
                         SettleSheet(ownerId, debt, accounts, cards, operations, onDismiss = { settling = null }, onSave = {
                             submit { repository.saveOperation(it) }
                         })
                     }
-                    starting?.let { start ->
+                    Leaving(starting) { start ->
                         EntryEditor(
                             ownerId,
                             accounts,
@@ -264,11 +287,13 @@ fun PhaseOneHome(
                     }
                 }
                 if (!wide) {
+                    BottomEdge(Modifier.align(Alignment.BottomCenter))
                     GlassTabBar(
                         titles = tabs,
                         icons = icons,
                         selected = tab,
                         onSelect = select,
+                        small = retreat.small,
                         modifier =
                             Modifier
                                 .align(
@@ -304,9 +329,9 @@ private fun MoreHub(onOpen: (String) -> Unit) {
             item {
                 SectionHeader(title)
                 InsetGroup {
-                    pages.forEachIndexed { index, page ->
-                        if (index > 0) CellDivider()
-                        ValueRow(page, chevron = true, onClick = { onOpen(page) })
+                    pages.forEachIndexed { index, (page, icon) ->
+                        if (index > 0) CellDivider(start = 64.dp)
+                        ValueRow(page, chevron = true, icon = icon, onClick = { onOpen(page) })
                     }
                 }
             }

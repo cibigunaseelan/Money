@@ -74,12 +74,13 @@ fun SettleSheet(
     EditSheet(
         title = if (lent) "${debt.name} paid you" else "Pay ${debt.name}",
         saveEnabled = valid,
+        slideDone = if (lent) "Received" else "Paid",
         saveLabel =
             when {
                 amountMinor == null -> "Enter an amount"
                 tooMuch -> "Only ${formatAmountMinor(left)} is left"
-                amountMinor == left -> "Settle ${formatAmountMinor(left)}"
-                else -> "Save · ${formatAmountMinor(left - amountMinor)} still left"
+                amountMinor == left -> "Slide to settle ${formatAmountMinor(left)}"
+                else -> "Slide to save · ${formatAmountMinor(left - amountMinor)} left"
             },
         onDismiss = onDismiss,
         onSave = {

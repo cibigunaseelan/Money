@@ -18,7 +18,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.cibi.money.data.UpcomingPayment
-import com.cibi.money.data.formatAmountMinor
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -45,6 +44,7 @@ internal fun BalanceCard(
 ) {
     Column(
         Modifier
+            .arrive()
             .fillMaxWidth()
             .clip(Apple.cellShape)
             .background(Apple.hero)
@@ -55,14 +55,14 @@ internal fun BalanceCard(
         Spacer(Modifier.height(16.dp))
         cardBill?.let { (due, billMinor) ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Figure("Next bill · ${due.format(dayMonth)}", billMinor, Modifier.weight(1f))
-                Figure("Left after paying it", availableMinor - billMinor, Modifier.weight(1f))
+                Figure("Next bill · ${due.format(dayMonth)}", billMinor, loadKey, Modifier.weight(1f))
+                Figure("Left after paying it", availableMinor - billMinor, loadKey, Modifier.weight(1f))
             }
             Spacer(Modifier.height(12.dp))
         }
         Row {
-            Figure("Income this month", incomeMinor, Modifier.weight(1f))
-            Figure("Spent this month", spentMinor, Modifier.weight(1f))
+            Figure("Income this month", incomeMinor, loadKey, Modifier.weight(1f))
+            Figure("Spent this month", spentMinor, loadKey, Modifier.weight(1f))
         }
     }
 }
@@ -71,10 +71,11 @@ internal fun BalanceCard(
 private fun Figure(
     label: String,
     amountMinor: Long,
+    loadKey: Any,
     modifier: Modifier,
 ) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
-        Text(formatAmountMinor(amountMinor), style = MaterialTheme.typography.titleMedium, color = Color.White)
+        AnimatedAmount(amountMinor, loadKey, MaterialTheme.typography.titleMedium, color = Color.White)
     }
 }

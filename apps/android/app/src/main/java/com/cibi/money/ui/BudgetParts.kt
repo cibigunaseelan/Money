@@ -78,7 +78,7 @@ fun BudgetMeter(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            FillBar(spentMinor.toFloat() / maxOf(limitMinor, 1), color)
+            GrowBar(spentMinor.toFloat() / maxOf(limitMinor, 1), color)
             Spacer(Modifier.height(4.dp))
             Text(
                 "${formatAmountMinor(
@@ -110,6 +110,7 @@ private fun BudgetCard(
     val soft = Color.White.copy(alpha = 0.85f)
     Column(
         Modifier
+            .arrive()
             .fillMaxWidth()
             .aspectRatio(1f)
             // Rounded on screen only; the shared picture is a full square.

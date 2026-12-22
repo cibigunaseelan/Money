@@ -41,6 +41,7 @@ fun NetWorthCard(
     Column(
         modifier =
             Modifier
+                .arrive()
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 // Rounded on screen only; the shared picture is a full square.

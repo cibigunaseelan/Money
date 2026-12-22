@@ -23,9 +23,7 @@ import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -112,7 +110,7 @@ fun PickRow(
         }
         Icon(Icons.Rounded.UnfoldMore, contentDescription = null, tint = Apple.colors.tertiaryLabel)
     }
-    if (open) {
+    WhileOpen(open) {
         PickSheet(label, options, selected, onDismiss = { open = false }) {
             onPick(it)
             open = false
@@ -129,8 +127,7 @@ private fun PickSheet(
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
 ) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Apple.colors.groupedBackground) {
+    AppSheet(onDismiss) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Apple.gutter),
             verticalArrangement = Arrangement.spacedBy(12.dp),

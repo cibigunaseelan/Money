@@ -5,6 +5,9 @@ package com.cibi.money.ui
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,7 +57,7 @@ fun RecurringScreen(
             }.sortedBy { it.second }
     Page("Recurring bills", "Bills, income and payments that repeat.", onBack = onBack, onAdd = { creating = true }) {
         item { SectionHeader("Needs review", trailing = pending.size.toString()) }
-        if (pending.isEmpty()) item { InsetGroup { NoteRow("Nothing due yet.") } }
+        if (pending.isEmpty()) item { InsetGroup { EmptyState(Icons.Rounded.EventAvailable, "Nothing due yet.") } }
         items(pending, key = { "${it.first.id}:${it.second}" }) { (template, date) ->
             val overdue = date < today.toString()
             InsetGroup {
@@ -73,7 +76,7 @@ fun RecurringScreen(
         }
         item { SectionHeader("Schedules") }
         if (schedules.isEmpty()) {
-            item { InsetGroup { NoteRow("Add a bill, subscription, income, transfer or payment schedule.") } }
+            item { InsetGroup { EmptyState(Icons.Rounded.EventRepeat, "Add a bill, subscription, income, transfer or payment schedule.") } }
         }
         items(schedules, key = { it.id }) { template ->
             val next =
@@ -136,13 +139,13 @@ fun RecurringScreen(
         }
         item { SectionFooter("Confirm the real amount and account when each item happens. Skipped items never change balances.") }
     }
-    if (creating) {
+    WhileOpen(creating) {
         RecurringTemplateEditor(ownerId, null, accounts, categories, debts, cards, onDismiss = { creating = false }, onSave = {
             submit { repository.phaseFour.saveTemplate(it) }
             creating = false
         })
     }
-    editing?.let { template ->
+    Leaving(editing) { template ->
         RecurringTemplateEditor(ownerId, template, accounts, categories, debts, cards, onDismiss = { editing = null }, onSave = {
             submit { repository.phaseFour.saveTemplate(it) }
             editing = null
@@ -151,15 +154,15 @@ fun RecurringScreen(
             deleting = template
         })
     }
-    deleting?.let { template ->
-        ConfirmDeleteDialog(
+    Leaving(deleting) { template ->
+        ConfirmDeleteSheet(
             "Delete ${template.name}?",
             "It stops coming up. Entries you already confirmed stay.",
             onDismiss = { deleting = null },
             onConfirm = { submit { repository.deletion.template(template) } },
         )
     }
-    confirming?.let { (template, date) ->
+    Leaving(confirming) { (template, date) ->
         RecurringConfirmEditor(
             repository.phaseFour.confirmedOperation(template, date),
             accounts,

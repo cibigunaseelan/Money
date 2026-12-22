@@ -4,7 +4,6 @@ package com.cibi.money.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -108,6 +107,20 @@ private val DarkApple =
         red = Color(0xFFFF453A),
         orange = Color(0xFFFF9F0A),
     )
+
+/** The same colors one step lighter for a sheet in dark mode, so its edge shows against the page behind it. */
+internal fun AppleColors.raised(): AppleColors =
+    if (groupedBackground != Color.Black) {
+        this
+    } else {
+        copy(
+            groupedBackground = Color(0xFF1C1C1E),
+            cell = Color(0xFF2C2C2E),
+            fill = Color(0xFF3A3A3C),
+            separator = Color(0xFF48484A),
+            tertiaryLabel = Color(0xFF7C7C80),
+        )
+    }
 
 val LocalAppleColors = staticCompositionLocalOf { LightApple }
 
@@ -239,7 +252,7 @@ fun SectionHeader(
     trailing: String? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
+        modifier = modifier.arrive().fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -258,7 +271,7 @@ fun SectionFooter(
         text,
         style = MaterialTheme.typography.bodySmall,
         color = color,
-        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        modifier = modifier.arrive().fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
     )
 }
 
@@ -269,7 +282,12 @@ fun InsetGroup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().clip(Apple.cellShape).background(Apple.colors.cell),
+        modifier =
+            modifier
+                .arrive()
+                .fillMaxWidth()
+                .clip(Apple.cellShape)
+                .background(Apple.colors.cell),
         content = content,
     )
 }
@@ -460,6 +478,7 @@ fun CompletionCircle(
         modifier =
             modifier
                 .size(48.dp)
+                .burst(checked, tint)
                 .toggleable(value = checked, role = Role.Checkbox, onValueChange = {
                     haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
                     onCheckedChange(it)
@@ -511,12 +530,12 @@ fun SegmentedControl(
     ) {
         val segmentWidth = maxWidth / options.size
         if (selectedIndex != null) {
-            val offset by animateDpAsState(segmentWidth * selectedIndex, Apple.settle(), label = "thumb")
+            val (start, end) = liquidEdges(selectedIndex, segmentWidth)
             Box(
                 modifier =
                     Modifier
-                        .offset(x = offset)
-                        .width(segmentWidth)
+                        .offset(x = start)
+                        .width(end - start)
                         .fillMaxHeight()
                         .shadow(2.dp, CircleShape)
                         .clip(CircleShape)

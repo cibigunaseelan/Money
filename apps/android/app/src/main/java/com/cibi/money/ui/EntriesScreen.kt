@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -197,7 +198,7 @@ fun EntriesScreen(
             Spacer(Modifier.height(12.dp))
         }
         if (filtered.isEmpty()) {
-            item { InsetGroup { NoteRow("No entries here. Tap + to add one.") } }
+            item { InsetGroup { EmptyState(Icons.AutoMirrored.Rounded.ReceiptLong, "No entries here. Tap + to add one.") } }
         }
         items(days, key = { it.first }) { (date, entries) ->
             // Results stay still while you type; adding, deleting and filtering move into place.
@@ -235,7 +236,7 @@ fun EntriesScreen(
             item { SectionFooter("History only. These don't change your opening balances.") }
         }
     }
-    editing?.let { entry ->
+    Leaving(editing) { entry ->
         val close = { editing = null }
         val delete = {
             editing = null
@@ -286,8 +287,8 @@ fun EntriesScreen(
                 )
         }
     }
-    deleting?.let { operation ->
-        ConfirmDeleteDialog(
+    Leaving(deleting) { operation ->
+        ConfirmDeleteSheet(
             "Delete entry?",
             "This removes it from balances and spending totals, and deletes its receipts.",
             onDismiss = { deleting = null },

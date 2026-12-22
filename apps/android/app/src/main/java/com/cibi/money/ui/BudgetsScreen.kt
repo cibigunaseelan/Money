@@ -5,6 +5,8 @@ package com.cibi.money.ui
 import android.content.Context
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,7 +99,12 @@ fun BudgetsScreen(
             item {
                 SectionHeader("No limit yet")
                 InsetGroup {
-                    if (listed.isEmpty()) NoteRow("Tap + to budget something, such as food or movies.")
+                    if (listed.isEmpty()) {
+                        EmptyState(
+                            Icons.Rounded.AccountBalanceWallet,
+                            "Tap + to budget something, such as food or movies.",
+                        )
+                    }
                     unbudgeted.forEachIndexed { index, category ->
                         if (index > 0) CellDivider()
                         ValueRow(category.name, value = "Set", chevron = true, onClick = { editing = category })
@@ -116,7 +123,7 @@ fun BudgetsScreen(
             }
         }
     }
-    if (creating) {
+    WhileOpen(creating) {
         NewBudgetEditor(
             onDismiss = { creating = false },
             onSave = { name, limit ->
@@ -129,7 +136,7 @@ fun BudgetsScreen(
             },
         )
     }
-    editing?.let { category ->
+    Leaving(editing) { category ->
         val existing = current.firstOrNull { it.categoryId == category.id }
         BudgetEditor(
             category.name,

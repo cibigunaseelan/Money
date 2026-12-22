@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,7 +47,7 @@ fun SavingsScreen(
     var moving by remember { mutableStateOf<SavingsGoal?>(null) }
     Page("Savings goals", "Money set aside inside your accounts.", onBack = onBack, onAdd = { creating = true }) {
         if (listed.isEmpty()) {
-            item { InsetGroup { NoteRow("Create a goal, then set money aside from one or more accounts.") } }
+            item { InsetGroup { EmptyState(Icons.Rounded.Savings, "Create a goal, then set money aside from one or more accounts.") } }
         }
         items(listed, key = { it.id }) { goal ->
             InsetGroup {
@@ -66,7 +68,7 @@ fun SavingsScreen(
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
                     val saved = savedForGoal(goal.id, events)
                     val reached = saved >= goal.targetMinor
-                    FillBar(
+                    GrowBar(
                         saved.toFloat() / maxOf(goal.targetMinor, 1),
                         if (reached) Apple.colors.green else MaterialTheme.colorScheme.primary,
                     )
@@ -132,13 +134,13 @@ fun SavingsScreen(
             }
         }
     }
-    if (creating) {
+    WhileOpen(creating) {
         SavingsGoalEditor(null, ownerId, onDismiss = { creating = false }, onSave = {
             submit { repository.phaseFour.saveGoal(it) }
             creating = false
         })
     }
-    editing?.let { goal ->
+    Leaving(editing) { goal ->
         SavingsGoalEditor(goal, ownerId, onDismiss = { editing = null }, onSave = {
             submit { repository.phaseFour.saveGoal(it) }
             editing = null
@@ -147,15 +149,15 @@ fun SavingsScreen(
             deleting = goal
         })
     }
-    deleting?.let { goal ->
-        ConfirmDeleteDialog(
+    Leaving(deleting) { goal ->
+        ConfirmDeleteSheet(
             "Delete ${goal.name}?",
             "Release any money set aside first. Account balances don't change, and history stays.",
             onDismiss = { deleting = null },
             onConfirm = { submit { repository.deletion.goal(goal) } },
         )
     }
-    moving?.let { goal ->
+    Leaving(moving) { goal ->
         SavingsMovementEditor(goal, accounts, operations, events, onDismiss = { moving = null }, onSave = { account, amount, date, note ->
             submit { repository.phaseFour.recordSavings(goal, account, amount, date, note) }
             moving = null
