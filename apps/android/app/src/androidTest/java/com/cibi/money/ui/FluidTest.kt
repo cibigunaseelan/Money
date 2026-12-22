@@ -64,7 +64,7 @@ class FluidTest {
     @Test fun aShortSlideGoesBack() {
         showSlide()
         compose.onNodeWithText("Slide to pay").performTouchInput {
-            swipe(centerLeft.copy(x = 60f), centerLeft.copy(x = width * 0.4f), durationMillis = 800)
+            swipe(centerLeft.copy(x = 28.dp.toPx()), centerLeft.copy(x = width * 0.4f), durationMillis = 800)
         }
         compose.runOnIdle { assertEquals(0, done) }
     }
@@ -72,7 +72,7 @@ class FluidTest {
     @Test fun aFullSlideConfirmsOnce() {
         showSlide()
         compose.onNodeWithText("Slide to pay").performTouchInput {
-            swipe(centerLeft.copy(x = 60f), centerRight.copy(x = width - 10f), durationMillis = 400)
+            swipe(centerLeft.copy(x = 28.dp.toPx()), centerRight.copy(x = width - 10f), durationMillis = 400)
         }
         compose.runOnIdle { assertEquals(1, done) }
         compose.onNodeWithText("Paid").assertIsDisplayed()
