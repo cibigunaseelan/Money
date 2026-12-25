@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.cibi.money.data.UpcomingPayment
@@ -46,7 +45,7 @@ internal fun BalanceCard(
         Modifier
             .arrive()
             .fillMaxWidth()
-            .clip(Apple.cellShape)
+            .tilt(Apple.cellShape)
             .background(Apple.hero)
             .padding(20.dp),
     ) {

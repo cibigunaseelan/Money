@@ -79,11 +79,11 @@ fun ImportReviewRow(
                 ) { onChange(choice.copy(otherAccountId = it, selected = false)) }
             } else {
                 val categoryKind = if (choice.kind == "income") "income" else "expense"
-                ChoiceField(
-                    "Category",
+                CategoryRow(
+                    categories.filter { it.kind == categoryKind && it.archivedAt == null }.map { Pick(it.id, it.name) },
                     choice.categoryId,
-                    categories.filter { it.kind == categoryKind && it.archivedAt == null }.map { it.id to it.name },
-                ) { onChange(choice.copy(categoryId = it, selected = false)) }
+                    { onChange(choice.copy(categoryId = it, selected = false)) },
+                )
             }
             if (duplicate) {
                 CellDivider()

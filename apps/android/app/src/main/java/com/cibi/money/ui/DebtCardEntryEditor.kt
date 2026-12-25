@@ -175,9 +175,9 @@ fun DebtCardEntryEditor(
                 val options =
                     categories
                         .filter { it.kind == categoryKind && (it.archivedAt == null || it.id == categoryId) }
-                        .map { it.id to it.name }
+                        .map { Pick(it.id, it.name) }
                 CellDivider()
-                ChoiceField("Category", categoryId, options) { categoryId = it }
+                CategoryRow(options, categoryId, { categoryId = it })
             }
             CellDivider()
             DateField("Date", date, { date = it })

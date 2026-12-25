@@ -113,8 +113,8 @@ private fun BudgetCard(
             .arrive()
             .fillMaxWidth()
             .aspectRatio(1f)
-            // Rounded on screen only; the shared picture is a full square.
-            .clip(Apple.cellShape)
+            // Rounded and lit on screen only; the shared picture is a plain full square.
+            .tilt(Apple.cellShape)
             .drawWithContent {
                 picture.record { this@drawWithContent.drawContent() }
                 drawLayer(picture)

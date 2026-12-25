@@ -23,7 +23,7 @@ Home shows your balance, the next month with unpaid dues, and what is left after
 
 ## Phase 1 tracking
 
-Add bank, cash, and stored-balance wallet accounts with their actual balance today. Record categorized income, expenses, refunds, transfers, and balance adjustments. Every entry has an account and date; payment method and note are optional. Search and filter entries, edit or delete mistakes, rename or archive categories, and reconcile an account against its real balance.
+Add bank, cash, and stored-balance wallet accounts with their actual balance today. Record categorized income, expenses, refunds, transfers, and balance adjustments. Every entry has an account and date; payment method and note are optional. Search and filter entries, edit or delete mistakes, rename or archive categories, and reconcile an account against its real balance. **Category** opens a short sheet: the ones you use most first, the rest folded into groups such as Food, Travel, and Home and bills. Groups are worked out from the category's name, so there is nothing to set up. Home shows the same groups as a ring under **Where it went**; tap a slice to see its categories.
 
 The app writes changes to Room first and queues network-constrained WorkManager sync. Pending changes remain visible offline. When an edit clashes with a change already in the cloud, the cloud version replaces it without asking. A new record the cloud rejects stays on the phone with **Keep mine** and **Use cloud**. Sign-out waits for pending changes. You can enable device authentication, which Cmon asks for once every 72 hours.
 

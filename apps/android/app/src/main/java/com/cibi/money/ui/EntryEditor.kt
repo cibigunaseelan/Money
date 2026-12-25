@@ -341,9 +341,12 @@ fun EntryEditor(
                     CellDivider()
                 }
                 if (mode.usesCategory && categoryPicks.isNotEmpty()) {
-                    PickRow("Category", categoryPicks + Pick(NEW, "New category"), categoryId) {
-                        picked = picked.copy(categoryId = it)
-                    }
+                    CategoryRow(
+                        categoryPicks,
+                        categoryId,
+                        onPick = { picked = picked.copy(categoryId = it) },
+                        onNew = { picked = picked.copy(categoryId = NEW) },
+                    )
                     CellDivider()
                 }
             }

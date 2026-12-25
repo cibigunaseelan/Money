@@ -122,6 +122,13 @@ fun DashboardScreen(
         if (dueMonths.isNotEmpty()) {
             item { UpcomingSection(dueMonths, today, loadKey, actions) }
         }
+        val spentThisMonth = spendingByCategory(thisMonth)
+        if (spentThisMonth.isNotEmpty()) {
+            item(key = "ring") {
+                SectionHeader("Where it went", trailing = "This month")
+                SpendingRing(spentThisMonth) { id -> categories.firstOrNull { it.id == id }?.name ?: otherSpendingName(id) }
+            }
+        }
         if (open.isNotEmpty()) {
             item {
                 SectionHeader("Accounts")

@@ -91,12 +91,27 @@ fun PickRow(
     onPick: (String) -> Unit,
 ) {
     var open by remember(label) { mutableStateOf(false) }
+    PickedRow(label, options.firstOrNull { it.value == selected }) { open = true }
+    WhileOpen(open) {
+        PickSheet(label, options, selected, onDismiss = { open = false }) {
+            onPick(it)
+            open = false
+        }
+    }
+}
+
+/** A row that shows what is chosen and opens the choices. */
+@Composable
+internal fun PickedRow(
+    label: String,
+    chosen: Pick?,
+    onOpen: () -> Unit,
+) {
     val focus = LocalFocusManager.current
-    val chosen = options.firstOrNull { it.value == selected }
     CellRow(onClick = {
         // The keyboard would cover the list.
         focus.clearFocus()
-        open = true
+        onOpen()
     }) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 12.dp))
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
@@ -109,12 +124,6 @@ fun PickRow(
             chosen?.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Apple.colors.secondaryLabel) }
         }
         Icon(Icons.Rounded.UnfoldMore, contentDescription = null, tint = Apple.colors.tertiaryLabel)
-    }
-    WhileOpen(open) {
-        PickSheet(label, options, selected, onDismiss = { open = false }) {
-            onPick(it)
-            open = false
-        }
     }
 }
 
