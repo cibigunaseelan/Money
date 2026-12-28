@@ -22,10 +22,10 @@ fun debtBreakdown(
         .sortedWith(compareBy<Operation> { it.entryDate }.thenBy { it.createdAt }.thenBy { it.id })
         .forEach { operation ->
             when (operation.kind) {
-                "borrow", "lend" -> principal = Math.addExact(principal, operation.amountMinor)
+                "borrow", "lend", "adjustment_out" -> principal = Math.addExact(principal, operation.amountMinor)
                 "debt_interest_charge" -> interest = Math.addExact(interest, operation.amountMinor)
                 "debt_collection", "debt_writeoff" -> principal = Math.subtractExact(principal, operation.amountMinor)
-                "debt_payment" -> {
+                "debt_payment", "adjustment_in" -> {
                     val interestPayment = minOf(interest.coerceAtLeast(0), operation.amountMinor)
                     interest = Math.subtractExact(interest, interestPayment)
                     principal = Math.subtractExact(principal, operation.amountMinor - interestPayment)
@@ -48,8 +48,9 @@ fun cardOwed(
     operations.filter { !it.deleted && it.cardId == card.id }.forEach { operation ->
         amount =
             when (operation.kind) {
-                "card_purchase", "card_interest", "card_cash", "debt_payment", "lend" -> Math.addExact(amount, operation.amountMinor)
-                "card_refund", "card_payment" -> Math.subtractExact(amount, operation.amountMinor)
+                "card_purchase", "card_interest", "card_cash", "debt_payment", "lend", "adjustment_out" ->
+                    Math.addExact(amount, operation.amountMinor)
+                "card_refund", "card_payment", "adjustment_in" -> Math.subtractExact(amount, operation.amountMinor)
                 else -> amount
             }
     }
@@ -155,7 +156,7 @@ fun cardEmis(
         .sortedBy { it.operation.entryDate }
 
 /** What of a purchase or charge has been on a bill: all of it, or the EMI parts billed so far. */
-private fun billedPart(
+internal fun billedPart(
     card: Card,
     operation: Operation,
     today: LocalDate,
@@ -191,6 +192,13 @@ fun cardBilledAmount(
     card: Card,
     operations: List<Operation>,
     today: LocalDate,
+): Long = cardBilledRaw(card, operations, today).coerceAtLeast(0)
+
+/** What is left on the bill, below zero when more was paid than billed. */
+internal fun cardBilledRaw(
+    card: Card,
+    operations: List<Operation>,
+    today: LocalDate,
 ): Long {
     val cutoff = lastStatementDate(card, today).toString()
     val billed =
@@ -199,11 +207,13 @@ fun cardBilledAmount(
                 .filter { !it.deleted && it.cardId == card.id && it.entryDate <= cutoff }
                 .sumOf {
                     when (it.kind) {
-                        "card_purchase", "card_interest", "card_cash", "debt_payment", "lend" -> billedPart(card, it, today)
-                        "card_refund", "card_payment" -> -it.amountMinor
+                        "card_purchase", "card_interest", "card_cash", "debt_payment", "lend", "adjustment_out" ->
+                            billedPart(card, it, today)
+                        "card_refund", "card_payment", "adjustment_in" -> -it.amountMinor
                         else -> 0L
                     }
                 }
+    // A correction made after the bill is left out: it belongs to the next one.
     val afterStatement =
         operations
             .filter {
@@ -217,5 +227,5 @@ fun cardBilledAmount(
                     else -> 0L
                 }
             }
-    return (billed - afterStatement).coerceAtLeast(0)
+    return billed - afterStatement
 }

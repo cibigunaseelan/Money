@@ -41,6 +41,7 @@ import com.cibi.money.data.Operation
 import com.cibi.money.data.formatAmountMinor
 import com.cibi.money.data.investmentKinds
 import com.cibi.money.data.investmentTitle
+import com.cibi.money.data.isOwedCorrection
 
 @Composable
 fun EntriesScreen(
@@ -186,11 +187,17 @@ fun EntriesScreen(
                         }
                     }
                 val paid = filtered.filter { it.kind == "card_payment" }.sumOf { it.amountMinor }
+                val corrected =
+                    filtered.filter { it.isOwedCorrection() }.sumOf { if (it.kind == "adjustment_in") -it.amountMinor else it.amountMinor }
                 InsetGroup(Modifier.padding(top = 8.dp)) {
                     ValueRow("Charged to card", formatAmountMinor(charged))
                     if (paid > 0) {
                         CellDivider()
                         ValueRow("Paid to card", formatAmountMinor(paid))
+                    }
+                    if (corrected != 0L) {
+                        CellDivider()
+                        ValueRow("Corrected", formatAmountMinor(corrected))
                     }
                 }
                 SectionFooter("Set From and To to match one bill, such as 21 Nov to 20 Dec.")
@@ -255,7 +262,7 @@ fun EntriesScreen(
             entry.kind in investmentKinds ->
                 InvestmentEditor(ownerId, accounts, operations, entry, close, save, onDelete = delete, extra = receiptList)
             // Lending, borrowing and card interest are changed from the person's or card's own form.
-            entry.debtId != null || entry.kind == "card_interest" ->
+            (entry.debtId != null && !entry.isOwedCorrection()) || entry.kind == "card_interest" ->
                 if (debt != null || card != null) {
                     DebtCardEntryEditor(
                         ownerId,

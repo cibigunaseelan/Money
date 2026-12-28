@@ -316,6 +316,28 @@ class MoneyRepository(
         saveOperation(operation)
     }
 
+    /** Makes the card match what the bank says it owes; see [com.cibi.money.data.reconcileCard]. */
+    suspend fun reconcileCard(
+        ownerId: String,
+        cardId: String,
+        actual: CardActual,
+        note: String,
+    ) = database.withTransaction {
+        val card = requireNotNull(dao.card(cardId, ownerId))
+        reconcileCard(card, dao.allOperations(ownerId), actual, LocalDate.now(), note).forEach { persistOperation(it, false) }
+    }
+
+    /** Makes a loan match what is really still owed on it. */
+    suspend fun reconcileDebt(
+        ownerId: String,
+        debtId: String,
+        owedMinor: Long,
+        note: String,
+    ) {
+        val debt = requireNotNull(dao.debt(debtId, ownerId))
+        reconcileDebt(debt, dao.allOperations(ownerId), owedMinor, LocalDate.now(), note)?.let { persistOperation(it, false) }
+    }
+
     suspend fun resolveConflict(
         ownerId: String,
         entity: String,

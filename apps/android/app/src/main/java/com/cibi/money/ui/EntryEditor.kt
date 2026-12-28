@@ -98,7 +98,7 @@ fun EntryEditor(
     val payCard = cards.firstOrNull { it.id == start.payCardId }
     val bill = payCard?.let { cardBilledAmount(it, operations, LocalDate.now()) } ?: 0
     val owed = payCard?.let { cardOwed(it, operations) } ?: 0
-    // A reconciliation keeps its type and account; only its amount, date and note change.
+    // A reconciliation keeps its type and its account, card or loan; only its amount, date and note change.
     val adjustment = existing?.kind?.startsWith("adjustment") == true
     var mode by remember(existing?.id) { mutableStateOf(existing?.let { entryMode(it.kind) } ?: start.mode) }
     var amount by remember(existing?.id) {
@@ -170,9 +170,20 @@ fun EntryEditor(
 
     val amountMinor = parseAmountMinor(amount.removeSuffix("."))
     // Only a purchase on a card can be turned into an EMI.
-    val emiCard = cards.firstOrNull { it.id == from?.chosenCardId() }.takeIf { mode == EntryMode.SPEND && !refund && !interest }
+    val emiCard =
+        cards.firstOrNull { it.id == from?.chosenCardId() }.takeIf {
+            mode == EntryMode.SPEND &&
+                !adjustment &&
+                !refund &&
+                !interest
+        }
     val parsedDate = runCatching { LocalDate.parse(date) }.getOrNull()
-    val chosen = listOfNotNull(from.takeIf { mode.usesFrom }, to.takeIf { mode.usesTo })
+    val chosen =
+        if (adjustment) {
+            listOfNotNull(existing?.fromAccountId, existing?.toAccountId)
+        } else {
+            listOfNotNull(from.takeIf { mode.usesFrom }, to.takeIf { mode.usesTo })
+        }
     // The first account, card or person that did not exist yet on that date.
     val startsLater =
         chosen
@@ -250,7 +261,7 @@ fun EntryEditor(
                 )
             val operation =
                 if (adjustment) {
-                    base
+                    base.copy(cardId = existing?.cardId, debtId = existing?.debtId)
                 } else {
                     val choice = EntryChoice(from, to, categoryId.takeIf { !newCategory })
                     withChoice(base, mode, choice, refund, interest && from?.chosenCardId() != null)

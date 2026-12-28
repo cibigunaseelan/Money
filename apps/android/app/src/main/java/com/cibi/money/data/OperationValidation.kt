@@ -26,18 +26,30 @@ suspend fun validateOperation(
     // A repayment may be only recorded, such as cash someone else handed over. It then moves no
     // account and may be older than the record of the debt.
     val onlyRecorded = operation.kind in repaymentKinds && operation.fromAccountId == null && operation.toAccountId == null
+    // A correction of what is owed on a card or loan moves no account either.
+    val correction = operation.isOwedCorrection()
+    if (correction) {
+        require(operation.fromAccountId == null && operation.toAccountId == null)
+        require(operation.cardId == null || operation.debtId == null)
+    }
     // Investments may name an account or not, but only on their own side.
     require(
         onlyRecorded ||
+            correction ||
             operation.isPaidByCard() ||
             operation.kind in investKinds ||
             (operation.fromAccountId != null) == (operation.kind in accountOut),
     )
-    require(onlyRecorded || operation.kind in withdrawKinds || (operation.toAccountId != null) == (operation.kind in accountIn))
+    require(
+        onlyRecorded ||
+            correction ||
+            operation.kind in withdrawKinds ||
+            (operation.toAccountId != null) == (operation.kind in accountIn),
+    )
     require(operation.fromAccountId == null || operation.fromAccountId != operation.toAccountId)
     require((operation.categoryId != null) == (operation.kind in expenseKinds + incomeKinds))
-    require((operation.debtId != null) == (operation.kind in debtKinds))
-    require((operation.cardId != null) == (operation.kind in cardKinds) || operation.isPaidByCard())
+    require(correction || (operation.debtId != null) == (operation.kind in debtKinds))
+    require(correction || (operation.cardId != null) == (operation.kind in cardKinds) || operation.isPaidByCard())
     require(operation.emiMonths == 0 || (operation.kind == "card_purchase" && operation.emiMonths in 2..MAX_EMI_MONTHS))
     for (id in listOfNotNull(operation.fromAccountId, operation.toAccountId)) {
         val account = requireNotNull(dao.account(id, operation.ownerId))
@@ -58,6 +70,7 @@ suspend fun validateOperation(
     operation.cardId?.let { id ->
         val card = requireNotNull(dao.card(id, operation.ownerId))
         require(!card.deleted)
-        require(card.openedOn <= operation.entryDate)
+        // A bill made before the card was added here can be corrected too.
+        require(correction || card.openedOn <= operation.entryDate)
     }
 }

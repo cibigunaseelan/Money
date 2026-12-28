@@ -57,14 +57,15 @@ private fun oldCardDebtPaid(
     cards.flatMap { card ->
         var unpaid = card.openingOwedMinor
         operations
-            .filter { it.cardId == card.id && it.kind == "card_payment" }
+            .filter { it.cardId == card.id && it.kind in setOf("card_payment", "adjustment_in") }
             .sortedWith(compareBy<Operation> { it.entryDate }.thenBy { it.createdAt })
             .mapNotNull { payment ->
                 val part = minOf(unpaid, payment.amountMinor)
                 unpaid -= part
                 payment
                     .copy(kind = PAID_OUT, amountMinor = part, categoryId = CARD_BILL_CATEGORY, note = "${card.name} bill")
-                    .takeIf { part > 0 }
+                    // A correction clears old debt without anything being paid.
+                    .takeIf { part > 0 && payment.kind == "card_payment" }
             }
     }
 

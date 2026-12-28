@@ -33,6 +33,7 @@ import com.cibi.money.data.Operation
 import com.cibi.money.data.cardOwed
 import com.cibi.money.data.debtBreakdown
 import com.cibi.money.data.formatAmountMinor
+import com.cibi.money.data.isOwedCorrection
 import com.cibi.money.data.outstanding
 import com.cibi.money.data.parseSignedAmountMinor
 import java.math.BigDecimal
@@ -61,6 +62,7 @@ fun DebtsScreen(
     var recording by remember { mutableStateOf<Debt?>(null) }
     var settling by remember { mutableStateOf<Debt?>(null) }
     var changing by remember { mutableStateOf<Pair<Debt, Operation>?>(null) }
+    var reconciling by remember { mutableStateOf<Debt?>(null) }
     var removing by remember { mutableStateOf<Operation?>(null) }
     var deleting by remember { mutableStateOf<Debt?>(null) }
 
@@ -130,7 +132,11 @@ fun DebtsScreen(
                 expanded = openId == debt.id,
                 onToggle = { openId = if (openId == debt.id) null else debt.id },
                 onSettle = { settling = debt },
-                onPayment = { changing = debt to it },
+                onPayment = {
+                    // A correction is undone here; its amount can be changed under Entries.
+                    if (it.isOwedCorrection()) removing = it else changing = debt to it
+                },
+                onReconcile = { reconciling = debt },
                 onMovement = { recording = debt },
                 onEdit = { editing = debt },
                 onDefault = {
@@ -189,6 +195,11 @@ fun DebtsScreen(
             submit { repository.saveOperation(it) }
         })
     }
+    Leaving(reconciling) { debt ->
+        ReconcileDebtSheet(debt, operations, onDismiss = { reconciling = null }, onSave = { owed, reason ->
+            submit { repository.reconcileDebt(ownerId, debt.id, owed, reason) }
+        })
+    }
     Leaving(recording) { debt ->
         DebtCardEntryEditor(ownerId, debt, null, accounts, categories, null, onDismiss = { recording = null }, onSave = {
             submit { repository.saveOperation(it) }
@@ -240,6 +251,7 @@ private fun DebtCard(
     onToggle: () -> Unit,
     onSettle: () -> Unit,
     onPayment: (Operation) -> Unit,
+    onReconcile: () -> Unit,
     onMovement: () -> Unit,
     onEdit: () -> Unit,
     onDefault: () -> Unit,
@@ -316,7 +328,7 @@ private fun DebtCard(
                     val method = entry.paymentMethod ?: account?.kind
                     CellDivider()
                     ValueRow(
-                        debtEntryTitle(entry.kind),
+                        if (entry.isOwedCorrection()) owedCorrectionTitle(entry.kind) else debtEntryTitle(entry.kind),
                         value = formatAmountMinor(entry.amountMinor),
                         detail =
                             listOfNotNull(
@@ -337,9 +349,11 @@ private fun DebtCard(
                 }
                 CellDivider()
                 ActionCell(if (lent) "Lend more, interest or write off" else "Borrow more or interest", onMovement)
+                CellDivider()
                 if (lent) {
-                    CellDivider()
                     ActionCell(if (debt.defaulted) "Remove default mark" else "Mark as default", onDefault)
+                } else {
+                    ActionCell("Reconcile amount owed", onReconcile)
                 }
                 CellDivider()
                 ActionCell("Edit name, due date or note", onEdit)

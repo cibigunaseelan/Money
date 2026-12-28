@@ -28,8 +28,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cibi.money.data.Operation
+import com.cibi.money.data.adjustmentKinds
 import com.cibi.money.data.formatAmountMinor
 import com.cibi.money.data.investmentKinds
+import com.cibi.money.data.isOwedCorrection
 import com.cibi.money.data.withdrawKinds
 
 /** The names an entry refers to, by id. */
@@ -47,6 +49,9 @@ private val moneyIn =
 // Money that only moves between your own places is neither earned nor spent.
 private val moneyMoved = setOf("transfer", "card_payment", "card_cash")
 
+/** What a correction of a card or loan did to what is owed on it. */
+fun owedCorrectionTitle(kind: String) = if (kind == "adjustment_in") "Owed corrected down" else "Owed corrected up"
+
 /** One entry in a list: what it was, where it went, and the amount. */
 @Composable
 fun EntryRow(
@@ -59,8 +64,10 @@ fun EntryRow(
     val from = operation.fromAccountId?.let(names.accounts::get)
     val to = operation.toAccountId?.let(names.accounts::get)
     val category = operation.categoryId?.let(names.categories::get)
+    val correction = operation.isOwedCorrection()
     val title =
         when (operation.kind) {
+            in adjustmentKinds -> if (correction) owedCorrectionTitle(operation.kind) else entryTitle(operation.kind)
             "transfer" -> "$from → $to"
             "card_payment" -> "Paid ${card ?: "card"}"
             "card_cash" -> "${card ?: "Card"} → $to"
@@ -85,14 +92,14 @@ fun EntryRow(
             "Refund".takeIf { operation.kind.endsWith("refund") },
             "${operation.emiMonths} month EMI".takeIf { operation.emiMonths > 0 },
             "Interest".takeIf { "interest" in operation.kind },
-            person.takeIf { operation.kind == "debt_writeoff" || "interest" in operation.kind },
+            person.takeIf { correction || operation.kind == "debt_writeoff" || "interest" in operation.kind },
             operation.note.ifBlank { null }.takeIf { operation.kind !in investmentKinds },
             "Waiting to sync".takeIf { operation.pending && !operation.conflict },
         ).joinToString(" · ")
-    val incoming = operation.kind in moneyIn
+    val incoming = operation.kind in moneyIn && !correction
     val sign =
         when {
-            operation.kind in moneyMoved -> ""
+            operation.kind in moneyMoved || correction -> ""
             incoming -> "+"
             else -> "−"
         }

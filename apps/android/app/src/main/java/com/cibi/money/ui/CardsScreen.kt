@@ -50,6 +50,7 @@ fun CardsScreen(
     var creating by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Card?>(null) }
     var recording by remember { mutableStateOf<Card?>(null) }
+    var reconciling by remember { mutableStateOf<Card?>(null) }
     var deleting by remember { mutableStateOf<Card?>(null) }
     val today = LocalDate.now()
     val shown = cards.filter { !it.deleted || it.pending }
@@ -92,6 +93,8 @@ fun CardsScreen(
                     ActionCell("Take cash to bank", { onTakeCash(card) })
                     CellDivider()
                     ActionCell("Refund or interest", { recording = card })
+                    CellDivider()
+                    ActionCell("Reconcile bill and EMIs", { reconciling = card })
                 }
                 SyncRows(
                     card.pending,
@@ -127,6 +130,11 @@ fun CardsScreen(
     Leaving(recording) { card ->
         DebtCardEntryEditor(ownerId, null, card, accounts, categories, null, onDismiss = { recording = null }, onSave = {
             submit { repository.saveOperation(it) }
+        })
+    }
+    Leaving(reconciling) { card ->
+        ReconcileCardSheet(card, categories, operations, onDismiss = { reconciling = null }, onSave = { actual, reason ->
+            submit { repository.reconcileCard(ownerId, card.id, actual, reason) }
         })
     }
     Leaving(deleting) { card ->
