@@ -15,7 +15,7 @@ Set `MONEY_SUPABASE_URL` and `MONEY_SUPABASE_PUBLISHABLE_KEY` to the **same** pr
 
 Apply the SQL migrations in `supabase/migrations` to the linked project. The phase 1 migration adds user-scoped accounts, categories, operations, command IDs, and operation history. Row level security restricts each record to its owner; writes run through the authenticated `money_apply_change` function, which checks revisions and prevents duplicate retries. Amounts are stored as integer minor units in INR.
 
-The Task SQL files in `supabase/migrations` are the shared project's existing migration history. They are included so the Supabase CLI can compare this repository with that project; they were already applied and were not run again during Cmon setup.
+The Task and Cnot (`cnot_`) SQL files in `supabase/migrations` are the shared project's existing migration history. They are included so the Supabase CLI can compare this repository with that project; they were already applied and were not run again during Cmon setup.
 
 ## Adding and settling
 
