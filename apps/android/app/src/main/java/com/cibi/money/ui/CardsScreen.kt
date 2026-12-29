@@ -20,10 +20,9 @@ import com.cibi.money.data.Card
 import com.cibi.money.data.Category
 import com.cibi.money.data.MoneyRepository
 import com.cibi.money.data.Operation
+import com.cibi.money.data.UpcomingPayment
+import com.cibi.money.data.billsWithoutSpending
 import com.cibi.money.data.cardAvailable
-import com.cibi.money.data.cardBilledAmount
-import com.cibi.money.data.cardCycleSpending
-import com.cibi.money.data.cardDueDate
 import com.cibi.money.data.cardOwed
 import com.cibi.money.data.formatAmountMinor
 import com.cibi.money.data.parseSignedAmountMinor
@@ -44,22 +43,19 @@ fun CardsScreen(
     repository: MoneyRepository,
     submit: (suspend () -> Unit) -> Unit,
     onPay: (Card, Long?) -> Unit,
+    onChangeDue: (UpcomingPayment) -> Unit,
     onTakeCash: (Card) -> Unit,
     onBack: () -> Unit,
 ) {
     var creating by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Card?>(null) }
     var recording by remember { mutableStateOf<Card?>(null) }
-    var reconciling by remember { mutableStateOf<Card?>(null) }
     var deleting by remember { mutableStateOf<Card?>(null) }
     val today = LocalDate.now()
     val shown = cards.filter { !it.deleted || it.pending }
     Page("Credit cards", "What you owe on each card.", onBack = onBack, onAdd = { creating = true }, addDescription = "Add card") {
         if (cards.isEmpty()) item { InsetGroup { EmptyState(Icons.Rounded.CreditCard, "Add a card with the amount you owe on it today.") } }
         items(shown, key = { it.id }) { card ->
-            val billed = cardBilledAmount(card, operations, today)
-            val due = cardDueDate(card, today)
-            val overdue = due.isBefore(today)
             InsetGroup {
                 ValueRow(
                     card.name,
@@ -72,20 +68,27 @@ fun CardsScreen(
                     CellDivider()
                     ValueRow("Available", formatAmountMinor(it), detail = "Limit ${formatAmountMinor(card.limitMinor)}")
                 }
-                CellDivider()
-                ValueRow(
-                    "Billed",
-                    value = formatAmountMinor(billed),
-                    detail = if (billed > 0) "${if (overdue) "Overdue" else "Due"} ${readableDate(due.toString())}" else null,
-                    detailColor = if (overdue) Apple.colors.red else Apple.colors.secondaryLabel,
-                )
-                CellDivider()
-                ValueRow("This cycle", formatAmountMinor(cardCycleSpending(card, operations, today)))
                 if (!card.deleted) {
-                    // Each EMI and the rest of each bill is paid by itself.
-                    upcomingPayments(listOf(card), emptyList(), operations, today).forEach { payment ->
+                    // Each EMI and the rest of each bill is paid, or changed, by itself.
+                    val unpaid = upcomingPayments(listOf(card), emptyList(), operations, today).filterNot { it.paid }
+                    (unpaid + billsWithoutSpending(card, unpaid, today)).sortedBy { it.dueOn }.forEach { payment ->
                         CellDivider()
-                        PaymentRow(payment, today, onPay = { onPay(card, payment.amountMinor) })
+                        if (payment.amountMinor > 0) {
+                            PaymentRow(
+                                payment,
+                                today,
+                                onPay = { onPay(card, payment.amountMinor) },
+                                onClick = { onChangeDue(payment) },
+                            )
+                        } else {
+                            ValueRow(
+                                payment.detail,
+                                value = "Nothing to pay",
+                                detail = "Due ${readableDate(payment.dueOn.toString())}",
+                                chevron = true,
+                                onClick = { onChangeDue(payment) },
+                            )
+                        }
                     }
                     CellDivider()
                     ActionCell("Pay another amount", { onPay(card, null) })
@@ -93,8 +96,6 @@ fun CardsScreen(
                     ActionCell("Take cash to bank", { onTakeCash(card) })
                     CellDivider()
                     ActionCell("Refund or interest", { recording = card })
-                    CellDivider()
-                    ActionCell("Reconcile bill and EMIs", { reconciling = card })
                 }
                 SyncRows(
                     card.pending,
@@ -107,7 +108,8 @@ fun CardsScreen(
         }
         item {
             SectionFooter(
-                "Card purchases count as spending right away. Cash taken to your bank goes on the bill but isn't spending. " +
+                "Tap a bill or EMI to change it. Card purchases count as spending right away. " +
+                    "Cash taken to your bank goes on the bill but isn't spending. " +
                     "Paying the card only reduces what you owe.",
             )
         }
@@ -130,11 +132,6 @@ fun CardsScreen(
     Leaving(recording) { card ->
         DebtCardEntryEditor(ownerId, null, card, accounts, categories, null, onDismiss = { recording = null }, onSave = {
             submit { repository.saveOperation(it) }
-        })
-    }
-    Leaving(reconciling) { card ->
-        ReconcileCardSheet(card, categories, operations, onDismiss = { reconciling = null }, onSave = { actual, reason ->
-            submit { repository.reconcileCard(ownerId, card.id, actual, reason) }
         })
     }
     Leaving(deleting) { card ->

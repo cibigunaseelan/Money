@@ -14,6 +14,10 @@ data class UpcomingPayment(
     /** What it is paid to: a card for an EMI part or the rest of a bill, a debt for a loan. */
     val card: Card? = null,
     val debt: Debt? = null,
+    /** The day the card bill it is on is made. */
+    val statement: LocalDate? = null,
+    /** The purchase behind an EMI part, while it still has parts to come. */
+    val emiId: String? = null,
 )
 
 /**
@@ -39,6 +43,22 @@ fun upcomingPayments(
                 UpcomingPayment(debt.name, dueOn, amount, if (debt.kind == "loan") "Loan" else "Borrowed", debt = debt)
             }
     return (bills + loans).sortedBy { it.dueOn }
+}
+
+/** This bill and the next where the rows leave nothing to tap, so that they can still be raised. */
+fun billsWithoutSpending(
+    card: Card,
+    payments: List<UpcomingPayment>,
+    today: LocalDate,
+): List<UpcomingPayment> {
+    val current = lastStatementDate(card, today)
+    val next = firstStatementDate(card, current.plusDays(1)).takeUnless { isBillDay(card, today) }
+    return listOfNotNull(current, next).mapNotNull { statement ->
+        val rows = payments.filter { it.card?.id == card.id && it.statement == statement }
+        val detail = if (rows.isEmpty()) "Card bill" else "Other card spending"
+        UpcomingPayment(card.name, cardDueDate(card, statement), 0, detail, card = card, statement = statement)
+            .takeIf { rows.all { it.emiId != null } }
+    }
 }
 
 /** One month's payment rows and the cash needed to cover the unpaid ones. */
@@ -83,6 +103,7 @@ private fun cardPayments(
     end: LocalDate,
 ): List<UpcomingPayment> {
     val charges = operations.filter { it.kind != "card_payment" }
+    val running = cardEmis(card, operations, today).map { it.operation.id }
     val payments = mutableListOf<UpcomingPayment>()
     var statement = lastStatementDate(card, today)
     var billed = cardBilledAmount(card, operations, today)
@@ -107,14 +128,22 @@ private fun cardPayments(
             val detail = "EMI ${part.number} of ${part.months}"
             payments +=
                 if (left > 0) {
-                    UpcomingPayment(card.name, due, left, detail, card = card)
+                    UpcomingPayment(
+                        card.name,
+                        due,
+                        left,
+                        detail,
+                        card = card,
+                        statement = statement,
+                        emiId = part.operationId.takeIf { it in running },
+                    )
                 } else {
                     UpcomingPayment(card.name, due, part.amountMinor, detail, paid = true)
                 }
         }
         val detail = if (parts.isEmpty()) "Card bill" else "Other card spending"
         if (rest > 0) {
-            payments += UpcomingPayment(card.name, due, rest, detail, card = card)
+            payments += UpcomingPayment(card.name, due, rest, detail, card = card, statement = statement)
         } else if (parts.isNotEmpty() && other > 0) {
             payments += UpcomingPayment(card.name, due, other, detail, paid = true)
         }

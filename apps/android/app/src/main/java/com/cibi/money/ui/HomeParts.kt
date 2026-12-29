@@ -25,6 +25,7 @@ private val dayMonth = DateTimeFormatter.ofPattern("d MMM")
 /** Where the home page can lead. */
 class HomeActions(
     val onPayDue: (UpcomingPayment) -> Unit,
+    val onChangeDue: (UpcomingPayment) -> Unit,
     val onAccounts: () -> Unit,
     val onCards: () -> Unit,
     val onLoans: () -> Unit,

@@ -87,23 +87,6 @@ fun cardDueDate(
     return dueDate
 }
 
-fun cardCycleSpending(
-    card: Card,
-    operations: List<Operation>,
-    today: LocalDate,
-): Long {
-    val cutoff = lastStatementDate(card, today).toString()
-    return operations
-        .filter { !it.deleted && it.cardId == card.id && it.entryDate > cutoff && it.entryDate <= today.toString() }
-        .sumOf {
-            when (it.kind) {
-                "card_purchase", "card_cash", "debt_payment", "lend" -> it.amountMinor
-                "card_refund" -> -it.amountMinor
-                else -> 0L
-            }
-        }
-}
-
 const val MAX_EMI_MONTHS = 60
 
 /** The first bill an entry made on [date] appears on. */
@@ -169,6 +152,7 @@ internal fun billedPart(
 
 /** One month's part of an EMI: the [number]th of the purchase's months. */
 data class EmiPart(
+    val operationId: String,
     val number: Int,
     val months: Int,
     val amountMinor: Long,
@@ -185,7 +169,7 @@ fun emiParts(
         .sortedBy { it.entryDate }
         .mapNotNull {
             val amount = billedPart(card, it, statement) - billedPart(card, it, statement.minusDays(1))
-            if (amount > 0) EmiPart(billsSoFar(card, it, statement), it.emiMonths, amount) else null
+            if (amount > 0) EmiPart(it.id, billsSoFar(card, it, statement), it.emiMonths, amount) else null
         }
 
 fun cardBilledAmount(

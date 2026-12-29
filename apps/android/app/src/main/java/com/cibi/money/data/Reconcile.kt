@@ -4,132 +4,128 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
-/** What the bank says an EMI really costs, and how many bills it still has after the latest one. */
-data class EmiActual(
-    val operationId: String,
-    val installmentMinor: Long,
-    val monthsLeft: Int,
-)
-
-/** What the bank says about a card. Whatever was not checked is null, or missing from [emis]. */
-data class CardActual(
-    val owedMinor: Long? = null,
-    val billedMinor: Long? = null,
-    val emis: List<EmiActual> = emptyList(),
-)
-
 /** A correction of what is owed on a card or loan. It moves no account and is not spending. */
 fun Operation.isOwedCorrection() = kind in adjustmentKinds && (cardId != null || debtId != null)
 
 internal val adjustmentKinds = setOf("adjustment_in", "adjustment_out")
 
-/** Today can still add to the bill made today, so the bill and the total can't be told apart. */
+/** Today can still add to the bill made today, so nothing can go on the next one yet. */
 fun isBillDay(
     card: Card,
     today: LocalDate,
 ) = lastStatementDate(card, today) == today
 
-/**
- * The entries to save so the card matches [actual]: changed EMI purchases, then corrections.
- * A correction dated on the bill day changes that bill; a later one only changes the next.
- *
- * With only the total given, more goes on the next bill and less comes off this bill first, as
- * a refund does. With only the bill given, the total changes by the same amount.
- */
-fun reconcileCard(
+/** Whether this is on the bill already made, or a loan: something that may already be paid. */
+fun UpcomingPayment.isDueNow(today: LocalDate) = card == null || statement == lastStatementDate(card, today)
+
+/** The entries to save so that [amountMinor] is left of [payment] in place of the amount it shows. */
+fun changeDue(
+    payment: UpcomingPayment,
+    operations: List<Operation>,
+    amountMinor: Long,
+    today: LocalDate,
+): List<Operation> {
+    require(amountMinor >= 0) { "The amount can't be below zero." }
+    val change = Math.subtractExact(amountMinor, payment.amountMinor)
+    if (payment.card != null) return changeBill(payment.card, operations, requireNotNull(payment.statement), change, today)
+    val debt = requireNotNull(payment.debt).takeIf { it.kind != "lent" }
+    return listOfNotNull(correction(operations, today, change, debt = requireNotNull(debt)))
+}
+
+/** The entries to save when the whole bill or loan behind [payment] was already paid. */
+fun clearDue(
+    payment: UpcomingPayment,
+    operations: List<Operation>,
+    today: LocalDate,
+): List<Operation> {
+    val card = payment.card ?: return changeDue(payment, operations, 0, today)
+    return changeBill(card, operations, requireNotNull(payment.statement), -cardBilledAmount(card, operations, today), today)
+}
+
+/** A correction dated on the bill day changes that bill; one made today only changes the next. */
+private fun changeBill(
     card: Card,
     operations: List<Operation>,
-    actual: CardActual,
+    statement: LocalDate,
+    changeMinor: Long,
     today: LocalDate,
-    note: String = "",
 ): List<Operation> {
+    if (changeMinor == 0L) return emptyList()
+    val current = lastStatementDate(card, today)
+    require(statement == current || statement == firstStatementDate(card, current.plusDays(1))) { "This bill can't be changed yet." }
+    require(statement == current || !isBillDay(card, today)) { "Change the next bill from tomorrow." }
+    val asOf = if (statement == current) today else statement
+    // An overpaid bill shows as zero but is less, so the change starts from what it really is.
+    val wanted = Math.addExact(cardBilledAmount(card, operations, asOf), changeMinor)
+    val change = wanted - cardBilledRaw(card, operations, asOf)
+    return listOfNotNull(correction(operations, if (statement == current) current else today, change, card = card))
+}
+
+/**
+ * The entries to save so an EMI costs [installmentMinor] a month for [months] months in all.
+ * Bills already paid stay as they were; the unpaid one takes the new amount.
+ */
+fun changeEmi(
+    card: Card,
+    operations: List<Operation>,
+    emiId: String,
+    installmentMinor: Long,
+    months: Int,
+    today: LocalDate,
+): List<Operation> {
+    val emi = cardEmis(card, operations, today).first { it.operation.id == emiId }
+    val purchase = emi.operation
+    if (months == purchase.emiMonths && installmentMinor == emiInstallment(purchase.amountMinor, months)) return emptyList()
+    require(installmentMinor > 0) { "Enter the monthly EMI." }
+    require(months in 2..MAX_EMI_MONTHS) { "An EMI runs for 2 to $MAX_EMI_MONTHS months." }
+    require(months >= emi.billedMonths) { "${emi.billedMonths} months are already billed." }
+    val changed = purchase.copy(amountMinor = Math.multiplyExact(installmentMinor, months.toLong()), emiMonths = months)
     val billDay = lastStatementDate(card, today)
-    actual.billedMinor?.let { bill ->
-        require(bill >= 0) { "The bill can't be below zero." }
-        require(actual.owedMinor == null || !isBillDay(card, today)) { "Enter only one amount on the bill day." }
-        require(actual.owedMinor == null || actual.owedMinor >= bill) { "The total owed can't be less than the bill." }
-    }
-    val corrections = sortedMapOf<LocalDate, Long>()
-
-    fun correct(
-        date: LocalDate,
-        amountMinor: Long,
-    ) = corrections.merge(date, amountMinor, Math::addExact)
-
-    fun entries() =
-        corrections.filterValues { it != 0L }.map { (date, amount) ->
-            owedCorrection(card.ownerId, amount, date, note).copy(cardId = card.id)
-        }
-
-    // Bills already paid stay as they were; the unpaid one takes the corrected EMI amount.
     val settledUpTo =
         if (cardBilledAmount(card, operations, today) > 0) lastStatementDate(card, billDay.minusDays(1)) else billDay
-    val changed =
-        cardEmis(card, operations, today).mapNotNull { emi ->
-            val wanted = actual.emis.firstOrNull { it.operationId == emi.operation.id } ?: return@mapNotNull null
-            correctedEmi(emi, wanted)?.also {
-                correct(settledUpTo, billedPart(card, emi.operation, settledUpTo) - billedPart(card, it, settledUpTo))
-            }
-        }
-    val changedIds = changed.map { it.id }.toSet()
-    val kept = operations.filter { it.id !in changedIds } + changed
-    val withEmis = kept + entries()
-
-    val billed = cardBilledAmount(card, withEmis, today)
-    var billChange = 0L
-    // An overpaid bill shows as zero but is less, so the change starts from what it really is.
-    actual.billedMinor?.takeIf { it != billed }?.let { billChange = it - cardBilledRaw(card, withEmis, today) }
-    actual.owedMinor?.let { owed ->
-        val change = Math.subtractExact(owed, cardOwed(card, withEmis)) - billChange
-        if (actual.billedMinor == null && change < 0) billChange = -minOf(-change, billed)
-        correct(today, change - if (actual.billedMinor == null) billChange else 0)
-    }
-    correct(billDay, billChange)
-    return changed + entries()
+    val difference = billedPart(card, purchase, settledUpTo) - billedPart(card, changed, settledUpTo)
+    return listOfNotNull(changed, correction(operations, settledUpTo, difference, card = card))
 }
 
-/** The purchase with the bank's monthly amount and length, or null when it already matches. */
-private fun correctedEmi(
-    emi: CardEmi,
-    actual: EmiActual,
-): Operation? {
-    val purchase = emi.operation
-    val months = emi.billedMonths + actual.monthsLeft
-    if (months == purchase.emiMonths && actual.installmentMinor == emiInstallment(purchase.amountMinor, purchase.emiMonths)) return null
-    require(actual.installmentMinor > 0) { "Enter the monthly EMI." }
-    require(actual.monthsLeft >= 0 && months in 2..MAX_EMI_MONTHS) { "An EMI runs for 2 to $MAX_EMI_MONTHS months in all." }
-    return purchase.copy(amountMinor = Math.multiplyExact(actual.installmentMinor, months.toLong()), emiMonths = months)
-}
-
-/** The entry that makes a loan match what is really owed on it, or null when it already does. */
-fun reconcileDebt(
-    debt: Debt,
+/**
+ * One entry holds all the corrections of a card or loan on a [date], so changing an amount
+ * again updates it, and changing it back removes it. Null when there is nothing to save.
+ */
+private fun correction(
     operations: List<Operation>,
-    owedMinor: Long,
-    today: LocalDate,
-    note: String = "",
-): Operation? {
-    require(debt.kind != "lent" && owedMinor >= 0)
-    val change = Math.subtractExact(owedMinor, outstanding(debt, operations))
-    return if (change == 0L) null else owedCorrection(debt.ownerId, change, today, note).copy(debtId = debt.id)
-}
-
-/** Owing more leaves you worse off, as money out does, so it is an adjustment out. */
-private fun owedCorrection(
-    ownerId: String,
-    changeMinor: Long,
     date: LocalDate,
-    note: String,
-) = Operation(
-    id = UUID.randomUUID().toString(),
-    ownerId = ownerId,
-    kind = if (changeMinor > 0) "adjustment_out" else "adjustment_in",
-    amountMinor = Math.abs(changeMinor),
-    fromAccountId = null,
-    toAccountId = null,
-    categoryId = null,
-    paymentMethod = null,
-    note = note.trim().ifBlank { "Balance adjustment" },
-    entryDate = date.toString(),
-    createdAt = Instant.now().toString(),
-)
+    changeMinor: Long,
+    card: Card? = null,
+    debt: Debt? = null,
+): Operation? {
+    if (changeMinor == 0L) return null
+    val existing =
+        operations.firstOrNull {
+            !it.deleted &&
+                it.isOwedCorrection() &&
+                it.cardId == card?.id &&
+                it.debtId == debt?.id &&
+                it.entryDate == date.toString()
+        }
+    // Owing more leaves you worse off, as money out does, so it is an adjustment out.
+    val before = existing?.let { if (it.kind == "adjustment_out") it.amountMinor else -it.amountMinor } ?: 0L
+    val total = Math.addExact(before, changeMinor)
+    if (existing != null && total == 0L) return existing.copy(deleted = true)
+    val kind = if (total > 0) "adjustment_out" else "adjustment_in"
+    if (existing != null) return existing.copy(kind = kind, amountMinor = Math.abs(total))
+    return Operation(
+        id = UUID.randomUUID().toString(),
+        ownerId = requireNotNull(card?.ownerId ?: debt?.ownerId),
+        kind = kind,
+        amountMinor = Math.abs(total),
+        fromAccountId = null,
+        toAccountId = null,
+        categoryId = null,
+        paymentMethod = null,
+        note = "Balance adjustment",
+        entryDate = date.toString(),
+        createdAt = Instant.now().toString(),
+        debtId = debt?.id,
+        cardId = card?.id,
+    )
+}

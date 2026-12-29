@@ -93,13 +93,14 @@ internal fun UpcomingSection(
                             PaymentRow(
                                 payment,
                                 today,
-                                onClick = if (payment.debt != null) actions.onLoans else actions.onCards,
+                                onClick = { if (payment.paid) actions.onCards() else actions.onChangeDue(payment) },
                                 onPay = { actions.onPayDue(payment) },
                             )
                         }
                     }
                 }
             }
+            if (next != null) SectionFooter("Tap an amount to change it.")
         }
     }
 }

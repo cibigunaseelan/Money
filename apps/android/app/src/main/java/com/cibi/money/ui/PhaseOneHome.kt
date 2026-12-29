@@ -45,6 +45,7 @@ import com.cibi.money.data.Card
 import com.cibi.money.data.Debt
 import com.cibi.money.data.EntryMode
 import com.cibi.money.data.MoneyRepository
+import com.cibi.money.data.UpcomingPayment
 import com.cibi.money.data.balance
 import com.cibi.money.data.formatAmountMinor
 import kotlinx.coroutines.CoroutineScope
@@ -103,6 +104,7 @@ fun PhaseOneHome(
     // The add sheets open over whichever page is showing.
     var starting by remember { mutableStateOf<EntryStart?>(null) }
     var settling by remember { mutableStateOf<Debt?>(null) }
+    var changingDue by remember { mutableStateOf<UpcomingPayment?>(null) }
     val stateHolder = rememberSaveableStateHolder()
     val morePages = rememberSaveableStateHolder()
     val submit: (suspend () -> Unit) -> Unit = { action -> submit(scope, onMessage, action) }
@@ -128,6 +130,7 @@ fun PhaseOneHome(
                 due.card?.let { payCard(it, due.amountMinor) }
                 settling = due.debt
             },
+            onChangeDue = { changingDue = it },
             onAccounts = { open("Accounts") },
             onCards = { open("Credit cards") },
             onLoans = { open("Lending") },
@@ -193,6 +196,7 @@ fun PhaseOneHome(
                                                         repository,
                                                         submit,
                                                         payCard,
+                                                        actions.onChangeDue,
                                                         takeCash,
                                                         back,
                                                     )
@@ -207,6 +211,7 @@ fun PhaseOneHome(
                                                         repository,
                                                         submit,
                                                         actions.onCards,
+                                                        actions.onChangeDue,
                                                         back,
                                                     ) { starting = it }
                                                 "Investments" -> InvestmentsScreen(ownerId, accounts, operations, repository, submit, back)
@@ -285,6 +290,11 @@ fun PhaseOneHome(
                             start = start,
                         )
                     }
+                }
+                Leaving(changingDue) { due ->
+                    ChangeDueSheet(due, operations, onDismiss = { changingDue = null }, onSave = { change ->
+                        submit { repository.correctOwed(ownerId, change) }
+                    })
                 }
                 if (!wide) {
                     BottomEdge(Modifier.align(Alignment.BottomCenter))

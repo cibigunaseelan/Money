@@ -70,7 +70,6 @@ class DebtCardBalanceTest {
             )
         assertEquals(3_600, cardOwed(card, entries))
         assertEquals(2_600, totalSpent(entries))
-        assertEquals(2_500, cardCycleSpending(card, entries, LocalDate.parse("2026-12-06")))
         assertEquals(500, cardBilledAmount(card, entries, LocalDate.parse("2026-12-06")))
     }
 

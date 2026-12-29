@@ -30,6 +30,7 @@ import com.cibi.money.data.Debt
 import com.cibi.money.data.EntryMode
 import com.cibi.money.data.MoneyRepository
 import com.cibi.money.data.Operation
+import com.cibi.money.data.UpcomingPayment
 import com.cibi.money.data.cardOwed
 import com.cibi.money.data.debtBreakdown
 import com.cibi.money.data.formatAmountMinor
@@ -51,6 +52,7 @@ fun DebtsScreen(
     repository: MoneyRepository,
     submit: (suspend () -> Unit) -> Unit,
     onCards: () -> Unit,
+    onChangeDue: (UpcomingPayment) -> Unit,
     onBack: () -> Unit,
     onStart: (EntryStart) -> Unit,
 ) {
@@ -62,7 +64,6 @@ fun DebtsScreen(
     var recording by remember { mutableStateOf<Debt?>(null) }
     var settling by remember { mutableStateOf<Debt?>(null) }
     var changing by remember { mutableStateOf<Pair<Debt, Operation>?>(null) }
-    var reconciling by remember { mutableStateOf<Debt?>(null) }
     var removing by remember { mutableStateOf<Operation?>(null) }
     var deleting by remember { mutableStateOf<Debt?>(null) }
 
@@ -136,7 +137,10 @@ fun DebtsScreen(
                     // A correction is undone here; its amount can be changed under Entries.
                     if (it.isOwedCorrection()) removing = it else changing = debt to it
                 },
-                onReconcile = { reconciling = debt },
+                onChangeOwed = {
+                    val dueOn = debt.dueOn?.let(LocalDate::parse) ?: LocalDate.now()
+                    onChangeDue(UpcomingPayment(debt.name, dueOn, outstanding(debt, operations), "", debt = debt))
+                },
                 onMovement = { recording = debt },
                 onEdit = { editing = debt },
                 onDefault = {
@@ -195,11 +199,6 @@ fun DebtsScreen(
             submit { repository.saveOperation(it) }
         })
     }
-    Leaving(reconciling) { debt ->
-        ReconcileDebtSheet(debt, operations, onDismiss = { reconciling = null }, onSave = { owed, reason ->
-            submit { repository.reconcileDebt(ownerId, debt.id, owed, reason) }
-        })
-    }
     Leaving(recording) { debt ->
         DebtCardEntryEditor(ownerId, debt, null, accounts, categories, null, onDismiss = { recording = null }, onSave = {
             submit { repository.saveOperation(it) }
@@ -251,7 +250,7 @@ private fun DebtCard(
     onToggle: () -> Unit,
     onSettle: () -> Unit,
     onPayment: (Operation) -> Unit,
-    onReconcile: () -> Unit,
+    onChangeOwed: () -> Unit,
     onMovement: () -> Unit,
     onEdit: () -> Unit,
     onDefault: () -> Unit,
@@ -353,7 +352,7 @@ private fun DebtCard(
                 if (lent) {
                     ActionCell(if (debt.defaulted) "Remove default mark" else "Mark as default", onDefault)
                 } else {
-                    ActionCell("Reconcile amount owed", onReconcile)
+                    ActionCell("Change amount owed", onChangeOwed)
                 }
                 CellDivider()
                 ActionCell("Edit name, due date or note", onEdit)
