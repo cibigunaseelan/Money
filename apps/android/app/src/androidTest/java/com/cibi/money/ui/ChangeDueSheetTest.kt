@@ -14,6 +14,7 @@ import com.cibi.money.data.Operation
 import com.cibi.money.data.UpcomingPayment
 import com.cibi.money.data.cardBilledAmount
 import com.cibi.money.data.cardDueDate
+import com.cibi.money.data.cardOwed
 import com.cibi.money.data.firstStatementDate
 import com.cibi.money.data.lastStatementDate
 import org.junit.Assert.assertEquals
@@ -50,6 +51,14 @@ class ChangeDueSheetTest {
         assertEquals(0L, billedNow())
     }
 
+    @Test fun oneTapMovesTheAmountToTheNextBill() {
+        show(bill)
+        compose.onNodeWithText("Move to the bill due", substring = true).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(0L, billedNow())
+        assertEquals(709_000L, cardOwed(card, requireNotNull(saved)))
+    }
+
     @Test fun typingTheRightAmountSavesIt() {
         show(bill)
         compose.onNodeWithText("Save").assertIsNotEnabled()
@@ -64,5 +73,6 @@ class ChangeDueSheetTest {
         show(bill.copy(statement = next, dueOn = cardDueDate(card, next)))
         compose.onNodeWithText("Left to pay on the bill due", substring = true, ignoreCase = true).assertIsDisplayed()
         compose.onNodeWithText("is already paid", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Move to the bill due", substring = true).assertDoesNotExist()
     }
 }

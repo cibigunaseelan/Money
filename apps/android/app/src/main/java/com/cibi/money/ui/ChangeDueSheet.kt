@@ -18,6 +18,8 @@ import com.cibi.money.data.changeEmi
 import com.cibi.money.data.clearDue
 import com.cibi.money.data.emiInstallment
 import com.cibi.money.data.isDueNow
+import com.cibi.money.data.moveToNextBill
+import com.cibi.money.data.nextBillDue
 import com.cibi.money.data.parseAmountMinor
 import com.cibi.money.data.parseSignedAmountMinor
 import java.time.LocalDate
@@ -76,6 +78,12 @@ fun ChangeDueSheet(
                 onClick = { save { all, on -> clearDue(payment, all, on) } },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (card != null) "Whole bill due $due is already paid" else "Already paid") }
+        }
+        payment.nextBillDue(today)?.let { next ->
+            TintedButton(
+                onClick = { save { all, on -> moveToNextBill(payment, all, on) } },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Move to the bill due ${readableDate(next.toString())}") }
         }
         SectionFooter(
             when {

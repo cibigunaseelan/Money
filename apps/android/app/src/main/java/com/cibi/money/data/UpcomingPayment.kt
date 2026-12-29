@@ -52,7 +52,7 @@ fun billsWithoutSpending(
     today: LocalDate,
 ): List<UpcomingPayment> {
     val current = lastStatementDate(card, today)
-    val next = firstStatementDate(card, current.plusDays(1)).takeUnless { isBillDay(card, today) }
+    val next = nextStatementDate(card, today).takeUnless { isBillDay(card, today) }
     return listOfNotNull(current, next).mapNotNull { statement ->
         val rows = payments.filter { it.card?.id == card.id && it.statement == statement }
         val detail = if (rows.isEmpty()) "Card bill" else "Other card spending"

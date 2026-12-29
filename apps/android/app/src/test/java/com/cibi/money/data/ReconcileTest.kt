@@ -87,6 +87,35 @@ class ReconcileTest {
     }
 
     @Test
+    fun movingABillPutsItOnTheNextOneAndKeepsTheTotal() {
+        val bill = due(spending, "2027-01-05")
+        assertEquals("2027-02-05", bill.nextBillDue(today).toString())
+        val all = spending.with(moveToNextBill(bill, spending, today))
+        assertEquals(listOf(Triple("2027-02-05", "Card bill", 7_000L)), unpaid(all))
+        assertEquals(cardOwed(card, spending), cardOwed(card, all))
+        assertEquals(7_000L, totalSpent(spendingOperations(listOf(card), all)))
+    }
+
+    @Test
+    fun movingAMistakenCorrectionTakesItOffTheOldBill() {
+        // The bill is paid, then a correction reopens it and another empties the next bill.
+        val paid = spending + entry("card_payment", 5_000, "2026-12-28")
+        val mistake = paid + entry("adjustment_out", 7_090, "2026-12-25") + entry("adjustment_in", 2_000, "2026-12-28")
+        val moved = moveToNextBill(due(mistake, "2027-01-05"), mistake, today)
+        assertEquals(listOf(true, false), moved.map { it.deleted })
+        assertEquals(listOf(Triple("2027-02-05", "Card bill", 7_090L)), unpaid(mistake.with(moved)))
+    }
+
+    @Test
+    fun onlySpendingOnTheCurrentBillCanBeMoved() {
+        val entries = spending + entry("card_purchase", 6_000, "2026-11-10", emiMonths = 6)
+        assertEquals(null, due(entries, "2027-01-05", "EMI 2 of 6").nextBillDue(today))
+        assertEquals(null, due(spending, "2027-02-05").nextBillDue(today))
+        val billDay = LocalDate.parse("2026-12-25")
+        assertEquals(null, due(spending.take(1), "2027-01-05", on = billDay).nextBillDue(billDay))
+    }
+
+    @Test
     fun changingAnAmountAgainUpdatesTheSameCorrection() {
         val once = spending.with(changeDue(due(spending, "2027-02-05"), spending, 1_500, today))
         val again = changeDue(due(once, "2027-02-05"), once, 2_300, today)

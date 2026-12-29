@@ -18,6 +18,18 @@ fun isBillDay(
 /** Whether this is on the bill already made, or a loan: something that may already be paid. */
 fun UpcomingPayment.isDueNow(today: LocalDate) = card == null || statement == lastStatementDate(card, today)
 
+/** The day the bill after the latest one is made. */
+fun nextStatementDate(
+    card: Card,
+    today: LocalDate,
+) = firstStatementDate(card, lastStatementDate(card, today).plusDays(1))
+
+/** When this would be due on the next bill, or null when it can't be moved there. */
+fun UpcomingPayment.nextBillDue(today: LocalDate): LocalDate? {
+    if (card == null || emiId != null || amountMinor <= 0 || !isDueNow(today) || isBillDay(card, today)) return null
+    return cardDueDate(card, nextStatementDate(card, today))
+}
+
 /** The entries to save so that [amountMinor] is left of [payment] in place of the amount it shows. */
 fun changeDue(
     payment: UpcomingPayment,
@@ -42,6 +54,19 @@ fun clearDue(
     return changeBill(card, operations, requireNotNull(payment.statement), -cardBilledAmount(card, operations, today), today)
 }
 
+/** The entries to save so that [payment] is on the next bill instead; the total owed stays the same. */
+fun moveToNextBill(
+    payment: UpcomingPayment,
+    operations: List<Operation>,
+    today: LocalDate,
+): List<Operation> {
+    requireNotNull(payment.nextBillDue(today)) { "This can't be moved to the next bill." }
+    val card = requireNotNull(payment.card)
+    val off = changeBill(card, operations, lastStatementDate(card, today), -payment.amountMinor, today)
+    val left = operations.filter { old -> off.none { it.id == old.id } } + off
+    return off + changeBill(card, left, nextStatementDate(card, today), payment.amountMinor, today)
+}
+
 /** A correction dated on the bill day changes that bill; one made today only changes the next. */
 private fun changeBill(
     card: Card,
@@ -52,7 +77,7 @@ private fun changeBill(
 ): List<Operation> {
     if (changeMinor == 0L) return emptyList()
     val current = lastStatementDate(card, today)
-    require(statement == current || statement == firstStatementDate(card, current.plusDays(1))) { "This bill can't be changed yet." }
+    require(statement == current || statement == nextStatementDate(card, today)) { "This bill can't be changed yet." }
     require(statement == current || !isBillDay(card, today)) { "Change the next bill from tomorrow." }
     val asOf = if (statement == current) today else statement
     // An overpaid bill shows as zero but is less, so the change starts from what it really is.
